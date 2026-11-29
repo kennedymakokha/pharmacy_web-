@@ -10,7 +10,7 @@ import {
   useNavigate,
 } from "react-router-dom";
 
-import { Check } from "lucide-react";
+import { Check, LogOut } from "lucide-react";
 
 import AppLayout from "./components/layout/AppLayout";
 import PageHeader from "./components/layout/PageHeader";
@@ -29,6 +29,7 @@ import { PAGE_PERMISSIONS, isAdmin, canAccessPage } from "./app/permissions";
 // Pages
 import Login from "./pages/Auth/Login";
 import Forbidden from "./pages/Auth/Forbidden";
+
 import CategoriesPage from "./pages/Categories/Categories";
 import MedicinesPage from "./pages/Medicines/Medicines";
 import Dashboard from "./pages/Dashboard/Dashboard";
@@ -42,7 +43,11 @@ import ReportsPage from "./pages/Reports/Reports";
 import UsersPage from "./pages/Users/Users";
 import SettingsPage from "./pages/Settings/Settings";
 import RolesPage from "./pages/Roles/Roles";
-
+import PlatformAdminLayout from "./layouts/PlatformAdminLayout";
+// Platform pages
+import PharmaciesPage from "./pages/platform/PharmaciesPage";
+import PharmacyRegisterPage from "./pages/platform/PharmacyRegisterPage";
+import PharmacyDetailsPage from "./pages/platform/PharmacyDetailsPage";
 // --------------------------------------------------
 // PAGE ROUTES
 // --------------------------------------------------
@@ -59,7 +64,15 @@ const pageRoutes = Object.entries(PAGE_PERMISSIONS).map(
 // PERMISSION HELPERS
 // --------------------------------------------------
 
+function isPlatformAdmin(user) {
+  return user?.role === "platform_admin";
+}
+
 function getFirstAccessiblePath(user) {
+  if (isPlatformAdmin(user)) {
+    return "/pharmacies";
+  }
+
   const accessiblePage = pageRoutes.find((page) =>
     canAccessPage(user, page.permission),
   );
@@ -79,6 +92,10 @@ function App() {
   );
 }
 
+// --------------------------------------------------
+// MAIN APPLICATION
+// --------------------------------------------------
+
 function PharmacyApp() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -89,9 +106,12 @@ function PharmacyApp() {
   // ------------------------------------------------
 
   const isAuthenticated = useSelector(selectIsAuthenticated);
+
   const currentUser = useSelector((state) => state.auth?.user || null);
 
   const adminUser = isAdmin(currentUser);
+  const platformAdmin = isPlatformAdmin(currentUser);
+
   const isLoginPage = location.pathname === "/login";
 
   // ------------------------------------------------
@@ -143,8 +163,10 @@ function PharmacyApp() {
   // ------------------------------------------------
 
   const currentPage =
-    pageRoutes.find((page) => page.path === location.pathname)?.label ||
-    (location.pathname === "/roles" ? "Roles & Permissions" : "Dashboard");
+    location.pathname === "/pharmacies"
+      ? "Pharmacies"
+      : pageRoutes.find((page) => page.path === location.pathname)?.label ||
+        (location.pathname === "/roles" ? "Roles & Permissions" : "Dashboard");
 
   // ------------------------------------------------
   // NAVIGATION HELPERS
@@ -230,9 +252,47 @@ function PharmacyApp() {
     return <Navigate to={getFirstAccessiblePath(currentUser)} replace />;
   }
 
+  // ------------------------------------------------
+  // FORBIDDEN PAGE
+  // ------------------------------------------------
+
   if (location.pathname === "/forbidden") {
     return <Forbidden />;
   }
+
+  // ------------------------------------------------
+  // PLATFORM ADMIN APPLICATION
+  // ------------------------------------------------
+
+  if (isPlatformAdmin(currentUser)) {
+    return (
+      <Routes>
+        <Route
+          element={
+            <PlatformAdminLayout
+              userName={currentUser.name}
+              userEmail={currentUser.email}
+              onLogout={handleLogout}
+            />
+          }
+        >
+          <Route path="/pharmacies" element={<PharmaciesPage />} />
+
+          <Route
+            path="/pharmacies/register"
+            element={<PharmacyRegisterPage />}
+          />
+          <Route path="/pharmacies/:uuid" element={<PharmacyDetailsPage />} />
+
+          <Route path="*" element={<Navigate to="/pharmacies" replace />} />
+        </Route>
+      </Routes>
+    );
+  }
+
+  // ------------------------------------------------
+  // TENANT USER ACCESS
+  // ------------------------------------------------
 
   const hasAnyPageAccess = pageRoutes.some((page) =>
     canAccessPage(currentUser, page.permission),
@@ -243,7 +303,7 @@ function PharmacyApp() {
   }
 
   // ------------------------------------------------
-  // MAIN APPLICATION LAYOUT
+  // TENANT APPLICATION LAYOUT
   // ------------------------------------------------
 
   return (
@@ -337,7 +397,6 @@ function PharmacyApp() {
             />
 
             {/* REPORTS */}
-            {/* REPORTS */}
             <Route
               path="/reports"
               element={protectPage("reports", <ReportsPage />)}
@@ -356,6 +415,12 @@ function PharmacyApp() {
                 "settings",
                 <SettingsPage notify={notify} />,
               )}
+            />
+
+            {/* PLATFORM ROUTE IS NOT AVAILABLE TO TENANTS */}
+            <Route
+              path="/pharmacies/*"
+              element={<Navigate to="/forbidden" replace />}
             />
 
             {/* DEFAULT ROUTES */}
@@ -420,6 +485,8 @@ function pageSubtitle(page) {
         "Create staff roles and control access to pharmacy system pages.",
 
       Settings: "Configure pharmacy information and system preferences.",
+
+      Pharmacies: "Register and manage pharmacies across the platform.",
     }[page] || ""
   );
 }

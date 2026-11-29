@@ -309,4 +309,70 @@
     max-width: 100%;
     margin: 0;
   }
+
+/* Pharmacy branding */
+
+.brand-mark {
+  overflow: hidden;
+  background: var(--pharmacy-primary, #16833a);
 }
+
+.sidebar-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 3px;
+}
+
+.sidebar-bottom-logo {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.topbar-pharmacy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.topbar-pharmacy-logo {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border-radius: 7px;
+}
+
+.topbar-pharmacy > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar-pharmacy b {
+  font-size: 13px;
+  color: var(--pharmacy-secondary, #12366a);
+}
+
+.topbar-pharmacy small {
+  font-size: 11px;
+  color: var(--muted, #777);
+}
+
+.nav-link.active {
+  background: var(--pharmacy-primary, #16833a);
+  color: #fff;
+}
+
+.sidebar-heart {
+  color: var(--pharmacy-primary, #16833a);
+}
+
+.logout:hover {
+  color: var(--pharmacy-primary, #16833a);
+}
+
+}
+

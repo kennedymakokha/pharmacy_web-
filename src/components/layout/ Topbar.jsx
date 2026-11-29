@@ -1,7 +1,19 @@
-import React from "react";
-import { Bell, ChevronDown, Menu, UserRound } from "lucide-react";
 
-export default function Topbar({ currentUser, onMenuClick, onNotificationsClick }) {
+import React from "react";
+
+import {
+  Bell,
+  ChevronDown,
+  Menu,
+  UserRound,
+} from "lucide-react";
+
+export default function Topbar({
+  currentUser,
+  pharmacy,
+  onMenuClick,
+  onNotificationsClick,
+}) {
   return (
     <header className="topbar">
       <button
@@ -12,6 +24,21 @@ export default function Topbar({ currentUser, onMenuClick, onNotificationsClick 
       >
         <Menu />
       </button>
+
+      <div className="topbar-pharmacy">
+        {pharmacy?.logo && (
+          <img
+            src={pharmacy.logo}
+            alt={pharmacy.name}
+            className="topbar-pharmacy-logo"
+          />
+        )}
+
+        <div>
+          <b>{pharmacy?.name || "Pharmacy Management"}</b>
+          <small>{pharmacy?.branding?.tagline || ""}</small>
+        </div>
+      </div>
 
       <div className="top-spacer" />
 

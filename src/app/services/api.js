@@ -30,6 +30,7 @@ export const api = createApi({
     "Customer",
     "Supplier",
     "Prescription",
+    "Pharmacy",
     "User",
   ],
 

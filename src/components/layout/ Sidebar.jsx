@@ -26,10 +26,6 @@ import {
   canAccessPage,
 } from "../../app/permissions";
 
-// --------------------------------------------------
-// SIDEBAR ICONS
-// --------------------------------------------------
-
 const icons = {
   dashboard: LayoutDashboard,
   medicines: Pill,
@@ -44,15 +40,12 @@ const icons = {
   users: UserRound,
   roles: ShieldCheck,
   settings: HeartPulse,
-  
 };
-
-// --------------------------------------------------
-// SIDEBAR
-// --------------------------------------------------
 
 export default function Sidebar({
   currentUser,
+  pharmacy,
+  pharmacyLoading,
   collapsed,
   onToggleCollapse,
   onLogout,
@@ -60,14 +53,20 @@ export default function Sidebar({
   mobileOpen,
   onCloseMobile,
 }) {
-  // Only display pages the current user can access.
   const visibleNav = Object.entries(PAGE_PERMISSIONS).filter(
     ([permission]) => canAccessPage(currentUser, permission)
   );
 
+  const pharmacyName = pharmacy?.name || "Pharmacy";
+
+  const tagline =
+    pharmacy?.branding?.tagline ||
+    "Better Health, A Healthier Community";
+
+  const logo = pharmacy?.logo;
+
   return (
     <>
-      {/* MOBILE BACKDROP */}
       {mobileOpen && (
         <button
           type="button"
@@ -85,17 +84,29 @@ export default function Sidebar({
         {/* BRAND */}
         <div className="brand">
           <span className="brand-mark">
-            <HeartPulse size={25} />
+            {logo ? (
+              <img
+                src={logo}
+                alt={`${pharmacyName} logo`}
+                className="sidebar-logo"
+              />
+            ) : (
+              <HeartPulse size={25} />
+            )}
           </span>
 
           {!collapsed && (
             <div className="brand-copy">
-              <b>Pharmacy</b>
-              <small>Management System</small>
+              <b>
+                {pharmacyLoading ? "Loading..." : pharmacyName}
+              </b>
+              <small>
+                {pharmacy?.branding?.tagline ||
+                  "Pharmacy Management System"}
+              </small>
             </div>
           )}
 
-          {/* DESKTOP COLLAPSE */}
           <button
             type="button"
             className="sidebar-collapse-btn"
@@ -109,7 +120,6 @@ export default function Sidebar({
             )}
           </button>
 
-          {/* MOBILE CLOSE */}
           <button
             type="button"
             className="sidebar-mobile-close"
@@ -138,14 +148,11 @@ export default function Sidebar({
               >
                 <Icon size={18} />
 
-                {!collapsed && (
-                  <span>{page.label}</span>
-                )}
+                {!collapsed && <span>{page.label}</span>}
               </NavLink>
             );
           })}
 
-          {/* NO PERMISSIONS */}
           {visibleNav.length === 0 && (
             <div className="sidebar-empty">
               <ShieldCheck size={22} />
@@ -161,18 +168,23 @@ export default function Sidebar({
           {!collapsed && (
             <>
               <div className="health-note">
-                Better Health,
-                <br />
-                A Healthier Community
+                {tagline}
               </div>
 
               <div className="sidebar-heart">
-                <HeartPulse size={32} />
+                {logo ? (
+                  <img
+                    src={logo}
+                    alt={pharmacyName}
+                    className="sidebar-bottom-logo"
+                  />
+                ) : (
+                  <HeartPulse size={32} />
+                )}
               </div>
             </>
           )}
 
-          {/* LOGOUT */}
           <button
             type="button"
             className="logout"
@@ -180,10 +192,7 @@ export default function Sidebar({
             title="Log out"
           >
             <LogOut size={17} />
-
-            {!collapsed && (
-              <span>Log out</span>
-            )}
+            {!collapsed && <span>Log out</span>}
           </button>
         </div>
       </aside>

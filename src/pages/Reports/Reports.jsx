@@ -1,5 +1,6 @@
 
 import React, { useMemo, useState } from "react";
+
 import {
   ArrowDownToLine,
   FileBarChart,
@@ -9,9 +10,17 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+// import { useGetSalesQuery } from "../../app/services/saleApi";
+// import { useGetMedicinesQuery } from "../../app/services/medicineApi";
+// import { useGetPurchasesQuery } from "../../app/services/purchaseApi";
+// import { useGetMyPharmacyQuery } from "../../app/services/pharmacyApi";
 import { useGetSalesQuery } from "../../app/services/saleApi";
 import { useGetMedicinesQuery } from "../../app/services/medicineApi";
 import { useGetPurchasesQuery } from "../../app/services/purchaseApi";
+import { useGetMyPharmacyQuery } from "../../app/services/pharmacyApi";
+// --------------------------------------------------
+// HELPERS
+// --------------------------------------------------
 
 const money = (value) =>
   `KSh ${Number(value || 0).toLocaleString("en-KE", {
@@ -107,9 +116,27 @@ const getPurchaseSupplier = (purchase) => {
   );
 };
 
+// --------------------------------------------------
+// REPORTS PAGE
+// --------------------------------------------------
+
 function ReportsPage() {
   const [type, setType] = useState("Sales report");
 
+  // Pharmacy information
+  const {
+    data: pharmacyResponse,
+  } = useGetMyPharmacyQuery();
+
+  const pharmacy = pharmacyResponse?.data;
+
+  const primaryColor =
+    pharmacy?.branding?.primaryColor || "#16833a";
+
+  const secondaryColor =
+    pharmacy?.branding?.secondaryColor || "#12366a";
+
+  // Sales
   const {
     data: salesResponse,
     isLoading: salesLoading,
@@ -119,6 +146,7 @@ function ReportsPage() {
     refetch: refetchSales,
   } = useGetSalesQuery({ page: 1, limit: 1000 });
 
+  // Medicines
   const {
     data: medicinesResponse,
     isLoading: medicinesLoading,
@@ -128,6 +156,7 @@ function ReportsPage() {
     refetch: refetchMedicines,
   } = useGetMedicinesQuery({ page: 1, limit: 1000 });
 
+  // Purchases
   const {
     data: purchasesResponse,
     isLoading: purchasesLoading,
@@ -136,6 +165,10 @@ function ReportsPage() {
     error: purchasesApiError,
     refetch: refetchPurchases,
   } = useGetPurchasesQuery({ page: 1, limit: 1000 });
+
+  // --------------------------------------------------
+  // DATA
+  // --------------------------------------------------
 
   const sales = useMemo(
     () => getRecords(salesResponse),
@@ -195,6 +228,10 @@ function ReportsPage() {
     return expiry < today;
   });
 
+  // --------------------------------------------------
+  // REPORT TYPES
+  // --------------------------------------------------
+
   const reportTypes = [
     "Sales report",
     "Inventory report",
@@ -210,6 +247,10 @@ function ReportsPage() {
     "Expired medicines": `${expiredMedicines.length} expired medicine records found.`,
     "Financial summary": `Sales: ${money(totalSales)}. Purchases: ${money(totalPurchases)}.`,
   };
+
+  // --------------------------------------------------
+  // SALES REPORT
+  // --------------------------------------------------
 
   const renderSalesReport = () => (
     <div className="table-wrap">
@@ -231,17 +272,21 @@ function ReportsPage() {
                 <td>
                   {formatDate(sale.createdAt || sale.date)}
                 </td>
+
                 <td>{getSaleReference(sale)}</td>
+
                 <td>
                   {sale.customerName ||
                     sale.customer?.name ||
                     "Walk-in Customer"}
                 </td>
+
                 <td>
                   {sale.paymentMethod ||
                     sale.paymentType ||
                     "—"}
                 </td>
+
                 <td>{money(getSaleAmount(sale))}</td>
               </tr>
             ))
@@ -254,6 +299,10 @@ function ReportsPage() {
       </table>
     </div>
   );
+
+  // --------------------------------------------------
+  // INVENTORY REPORT
+  // --------------------------------------------------
 
   const renderInventoryReport = () => (
     <div className="table-wrap">
@@ -279,30 +328,42 @@ function ReportsPage() {
               return (
                 <tr key={medicine._id || medicine.id || index}>
                   <td>{medicine.name || "—"}</td>
+
                   <td>
                     {medicine.category?.name ||
                       medicine.category ||
                       "—"}
                   </td>
+
                   <td>{medicine.batch || "—"}</td>
+
                   <td>{formatDate(medicine.expiry)}</td>
+
                   <td>
                     {quantity.toLocaleString("en-KE")}
                   </td>
+
                   <td>{money(price)}</td>
+
                   <td>{money(quantity * price)}</td>
                 </tr>
               );
             })
           ) : (
             <tr>
-              <td colSpan="7">No inventory records found.</td>
+              <td colSpan="7">
+                No inventory records found.
+              </td>
             </tr>
           )}
         </tbody>
       </table>
     </div>
   );
+
+  // --------------------------------------------------
+  // PURCHASE REPORT
+  // --------------------------------------------------
 
   const renderPurchaseReport = () => (
     <div className="table-wrap">
@@ -327,22 +388,33 @@ function ReportsPage() {
                     purchase.createdAt || purchase.date
                   )}
                 </td>
+
                 <td>{getPurchaseMedicine(purchase)}</td>
+
                 <td>{getPurchaseSupplier(purchase)}</td>
+
                 <td>{purchase.quantity ?? "—"}</td>
+
                 <td>{purchase.status || "—"}</td>
+
                 <td>{money(getPurchaseAmount(purchase))}</td>
               </tr>
             ))
           ) : (
             <tr>
-              <td colSpan="6">No purchase records found.</td>
+              <td colSpan="6">
+                No purchase records found.
+              </td>
             </tr>
           )}
         </tbody>
       </table>
     </div>
   );
+
+  // --------------------------------------------------
+  // EXPIRED MEDICINES
+  // --------------------------------------------------
 
   const renderExpiredReport = () => (
     <div className="table-wrap">
@@ -368,13 +440,19 @@ function ReportsPage() {
             ))
           ) : (
             <tr>
-              <td colSpan="4">No expired medicines found.</td>
+              <td colSpan="4">
+                No expired medicines found.
+              </td>
             </tr>
           )}
         </tbody>
       </table>
     </div>
   );
+
+  // --------------------------------------------------
+  // FINANCIAL SUMMARY
+  // --------------------------------------------------
 
   const renderFinancialSummary = () => (
     <div className="report-financial-grid">
@@ -384,6 +462,7 @@ function ReportsPage() {
         <span>Total sales</span>
 
         <strong>{money(totalSales)}</strong>
+
         <small>{sales.length} transactions</small>
       </div>
 
@@ -393,6 +472,7 @@ function ReportsPage() {
         <span>Total purchases</span>
 
         <strong>{money(totalPurchases)}</strong>
+
         <small>{purchases.length} purchase records</small>
       </div>
 
@@ -402,6 +482,7 @@ function ReportsPage() {
         <span>Sales less purchases</span>
 
         <strong>{money(totalSales - totalPurchases)}</strong>
+
         <small>Simple difference</small>
       </div>
 
@@ -411,6 +492,10 @@ function ReportsPage() {
       </p>
     </div>
   );
+
+  // --------------------------------------------------
+  // RENDER SELECTED REPORT
+  // --------------------------------------------------
 
   const renderReport = () => {
     switch (type) {
@@ -434,6 +519,10 @@ function ReportsPage() {
     }
   };
 
+  // --------------------------------------------------
+  // LOADING
+  // --------------------------------------------------
+
   if (loading) {
     return (
       <div className="panel">
@@ -444,11 +533,85 @@ function ReportsPage() {
     );
   }
 
+  // --------------------------------------------------
+  // MAIN PAGE
+  // --------------------------------------------------
+
   return (
-    <div className="panel reports-page">
+    <div
+      className="panel reports-page"
+      style={{
+        "--report-primary": primaryColor,
+        "--report-secondary": secondaryColor,
+      }}
+    >
+      {/* =========================================
+          PHARMACY LETTERHEAD
+      ========================================= */}
+
+      <div className="report-letterhead">
+        <div className="letterhead-main">
+          {pharmacy?.logo && (
+            <div className="letterhead-logo">
+              <img
+                src={pharmacy.logo}
+                alt={`${pharmacy.name} logo`}
+              />
+            </div>
+          )}
+
+          <div className="letterhead-identity">
+            <h1>
+              {pharmacy?.name || "PHARMACY"}
+            </h1>
+
+            {pharmacy?.branding?.tagline && (
+              <p className="letterhead-tagline">
+                {pharmacy.branding.tagline}
+              </p>
+            )}
+
+            {pharmacy?.registration_number && (
+              <small>
+                Registration No: {pharmacy.registration_number}
+              </small>
+            )}
+          </div>
+        </div>
+
+        <div className="letterhead-contact">
+          {pharmacy?.address && (
+            <span>{pharmacy.address}</span>
+          )}
+
+          {pharmacy?.phone_number && (
+            <span>Tel: {pharmacy.phone_number}</span>
+          )}
+
+          {pharmacy?.email && (
+            <span>Email: {pharmacy.email}</span>
+          )}
+
+          {pharmacy?.website && (
+            <span>{pharmacy.website}</span>
+          )}
+
+          {pharmacy?.kra_pin && (
+            <span>KRA PIN: {pharmacy.kra_pin}</span>
+          )}
+        </div>
+
+        <div className="letterhead-divider" />
+      </div>
+
+      {/* =========================================
+          REPORT TOOLBAR
+      ========================================= */}
+
       <div className="toolbar no-print">
         <div>
           <h3>Generate reports</h3>
+
           <p className="muted">
             Review and print pharmacy reports.
           </p>
@@ -482,51 +645,89 @@ function ReportsPage() {
         </div>
       </div>
 
+      {/* =========================================
+          API ERRORS
+      ========================================= */}
+
       {(salesError || medicinesError || purchasesError) && (
         <div className="report-errors no-print">
-          <strong>Some report data could not be loaded.</strong>
+          <strong>
+            Some report data could not be loaded.
+          </strong>
 
           {salesError && (
-            <p>Sales: {salesApiError?.data?.message || salesApiError?.error || "Request failed"}</p>
+            <p>
+              Sales:{" "}
+              {salesApiError?.data?.message ||
+                salesApiError?.error ||
+                "Request failed"}
+            </p>
           )}
 
           {medicinesError && (
-            <p>Inventory: {medicinesApiError?.data?.message || medicinesApiError?.error || "Request failed"}</p>
+            <p>
+              Inventory:{" "}
+              {medicinesApiError?.data?.message ||
+                medicinesApiError?.error ||
+                "Request failed"}
+            </p>
           )}
 
           {purchasesError && (
-            <p>Purchases: {purchasesApiError?.data?.message || purchasesApiError?.error || "Request failed"}</p>
+            <p>
+              Purchases:{" "}
+              {purchasesApiError?.data?.message ||
+                purchasesApiError?.error ||
+                "Request failed"}
+            </p>
           )}
         </div>
       )}
 
-      <div className="report-result">
-        <div className="report-icon">
-          <FileBarChart size={30} />
-        </div>
+      {/* =========================================
+          REPORT SUMMARY
+      ========================================= */}
 
-        <div className="report-result-content">
-          <h2>{type}</h2>
-          <p>{reportDescription[type]}</p>
-        </div>
+  
+{/* REPORT TITLE */}
 
-        <button
-          type="button"
-          className="btn primary no-print"
-          onClick={() => window.print()}
-        >
-          <ArrowDownToLine size={16} />
-          Print / Save as PDF
-        </button>
-      </div>
+<div className="report-heading no-print">
+  <div className="report-heading-text">
+    <span className="report-eyebrow">PHARMACY REPORT</span>
+    <h2>{type}</h2>
+    <p>{reportDescription[type]}</p>
+  </div>
+
+  <button
+    type="button"
+    className="btn primary report-print-btn"
+    onClick={() => window.print()}
+  >
+    <ArrowDownToLine size={16} />
+    Print / Save as PDF
+  </button>
+</div>
+
+      {/* =========================================
+          REPORT CONTENT
+      ========================================= */}
 
       <div className="report-content">
         {renderReport()}
       </div>
 
+      {/* =========================================
+          REPORT FOOTER
+      ========================================= */}
+
       <div className="report-footer muted">
-        <span>Generated: {formatDate(new Date())}</span>
-        <span>Pharmacy Management System</span>
+        <span>
+          Generated: {formatDate(new Date())}
+        </span>
+
+        <span>
+          {pharmacy?.name || "Pharmacy"}
+        </span>
       </div>
     </div>
   );
