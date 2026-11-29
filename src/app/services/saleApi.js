@@ -37,6 +37,15 @@ export const saleApi = api.injectEndpoints({
         { type: "Medicine", id: "LIST" },
       ],
     }),
+
+    // Initiate M-PESA STK Push through Mtandao Limited Gateway.
+    initiateMpesaPayment: builder.mutation({
+      query: (body) => ({
+        url: "/mpesa/stk-push",
+        method: "POST",
+        body,
+      }),
+    }),
   }),
   overrideExisting: false,
 });
@@ -45,4 +54,5 @@ export const {
   useGetSalesQuery,
   useGetSaleByIdQuery,
   useCreateSaleMutation,
+  useInitiateMpesaPaymentMutation,
 } = saleApi;

@@ -34,10 +34,10 @@ export default function Topbar({
           />
         )}
 
-        <div>
+        {/* <div>
           <b>{pharmacy?.name || "Pharmacy Management"}</b>
           <small>{pharmacy?.branding?.tagline || ""}</small>
-        </div>
+        </div> */}
       </div>
 
       <div className="top-spacer" />
