@@ -1,27 +1,39 @@
-
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import {
   Building2,
   ShieldCheck,
   Archive,
   Bell,
   Palette,
-  Globe,
   Save,
   Loader2,
+  Printer,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
+  Usb,
+  Bluetooth,
+  Wifi,
+  Search,
 } from "lucide-react";
 
 import {
   useGetMyPharmacyQuery,
   useUpdateMyPharmacyMutation,
 } from "../../app/services/pharmacyApi";
+import "./settings.css";
+import {
+  getPrinterStatus,
+  getAvailablePrinters,
+  getAvailableBluetoothDevices,
+  configurePrinter,
+  printReceipt,
+} from "../../app/services/printerService";
+
+
 
 function SettingsPage({ notify }) {
-  const {
-    data,
-    isLoading,
-    isError,
-  } = useGetMyPharmacyQuery();
+  const { data, isLoading, isError } = useGetMyPharmacyQuery();
 
   const [updatePharmacy, { isLoading: isSaving }] =
     useUpdateMyPharmacyMutation();
@@ -50,6 +62,35 @@ function SettingsPage({ notify }) {
     },
   });
 
+  // Printer state
+  const [printerStatus, setPrinterStatus] = useState(null);
+  const [printers, setPrinters] = useState([]);
+  const [bluetoothDevices, setBluetoothDevices] = useState([]);
+
+  const [connectionType, setConnectionType] = useState("usb");
+
+  const [selectedPrinter, setSelectedPrinter] = useState("");
+  const [selectedBluetoothAddress, setSelectedBluetoothAddress] = useState("");
+
+  const [bluetoothName, setBluetoothName] = useState("");
+  const [bluetoothChannel, setBluetoothChannel] = useState(1);
+  const [bluetoothDevicePath, setBluetoothDevicePath] =
+    useState("/dev/rfcomm0");
+
+  const [printerLoading, setPrinterLoading] = useState(true);
+  const [bluetoothLoading, setBluetoothLoading] = useState(false);
+  const [printerSaving, setPrinterSaving] = useState(false);
+  const [printerTesting, setPrinterTesting] = useState(false);
+  const [printerError, setPrinterError] = useState("");
+
+  // ---------------------------------------------
+  // PHARMACY DATA
+  // ---------------------------------------------
+  const notifyRef = useRef(notify);
+
+  useEffect(() => {
+    notifyRef.current = notify;
+  }, [notify]);
   useEffect(() => {
     if (!pharmacy) return;
 
@@ -62,10 +103,8 @@ function SettingsPage({ notify }) {
       logo: pharmacy.logo || "",
 
       branding: {
-        primaryColor:
-          pharmacy.branding?.primaryColor || "#16833a",
-        secondaryColor:
-          pharmacy.branding?.secondaryColor || "#12366a",
+        primaryColor: pharmacy.branding?.primaryColor || "#16833a",
+        secondaryColor: pharmacy.branding?.secondaryColor || "#12366a",
         tagline: pharmacy.branding?.tagline || "",
         favicon: pharmacy.branding?.favicon || "",
       },
@@ -73,15 +112,105 @@ function SettingsPage({ notify }) {
       settings: {
         tax_enabled: pharmacy.settings?.tax_enabled ?? false,
         tax_rate: pharmacy.settings?.tax_rate ?? 0,
-        low_stock_alerts:
-          pharmacy.settings?.low_stock_alerts ?? true,
-        expiry_alerts:
-          pharmacy.settings?.expiry_alerts ?? true,
-        pending_order_alerts:
-          pharmacy.settings?.pending_order_alerts ?? true,
+        low_stock_alerts: pharmacy.settings?.low_stock_alerts ?? true,
+        expiry_alerts: pharmacy.settings?.expiry_alerts ?? true,
+        pending_order_alerts: pharmacy.settings?.pending_order_alerts ?? true,
       },
     });
   }, [pharmacy]);
+
+  // ---------------------------------------------
+  // BLUETOOTH DEVICE DISCOVERY
+  // ---------------------------------------------
+
+ const refreshBluetoothDevices = useCallback(async () => {
+  setBluetoothLoading(true);
+  setPrinterError("");
+
+  try {
+    const devices = await getAvailableBluetoothDevices();
+
+    const deviceList = Array.isArray(devices) ? devices : [];
+
+    setBluetoothDevices(deviceList);
+
+    notifyRef.current?.(
+      deviceList.length
+        ? `${deviceList.length} Bluetooth device(s) found`
+        : "No paired Bluetooth devices found"
+    );
+  } catch (error) {
+    setPrinterError(
+      error.message || "Could not discover Bluetooth devices"
+    );
+  } finally {
+    setBluetoothLoading(false);
+  }
+}, []);
+
+  // ---------------------------------------------
+  // PRINTER STATUS AND DISCOVERY
+  // ---------------------------------------------
+
+const refreshPrinter = useCallback(async () => {
+  setPrinterLoading(true);
+  setPrinterError("");
+
+  try {
+    const status = await getPrinterStatus();
+
+    setPrinterStatus(status);
+    setConnectionType(status.connectionType || "usb");
+
+    if (status.connectionType === "bluetooth") {
+      setSelectedBluetoothAddress(
+        status.bluetoothAddress || ""
+      );
+
+      setBluetoothName(status.bluetoothName || status.printer || "");
+
+      setBluetoothChannel(status.bluetoothChannel || 1);
+
+      setBluetoothDevicePath(
+        status.bluetoothDevicePath || "/dev/rfcomm0"
+      );
+    } else {
+      setSelectedPrinter(status.printer || "");
+    }
+
+    const usbResult = await getAvailablePrinters()
+      .then((value) => ({
+        success: true,
+        value: Array.isArray(value) ? value : [],
+      }))
+      .catch(() => ({
+        success: false,
+        value: [],
+      }));
+
+    setPrinters(usbResult.value);
+
+    if (status.connectionType === "bluetooth") {
+      await refreshBluetoothDevices();
+    }
+  } catch (error) {
+    setPrinterStatus(null);
+    setPrinters([]);
+
+    setPrinterError(
+      error.message || "Cannot connect to Printer Agent"
+    );
+  } finally {
+    setPrinterLoading(false);
+  }
+}, [refreshBluetoothDevices]);
+  useEffect(() => {
+    refreshPrinter();
+  }, [refreshPrinter]);
+
+  // ---------------------------------------------
+  // FORM HANDLERS
+  // ---------------------------------------------
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -121,14 +250,137 @@ function SettingsPage({ notify }) {
 
     try {
       await updatePharmacy(form).unwrap();
-
       notify?.("Pharmacy settings saved successfully");
     } catch (error) {
-      notify?.(
-        error?.data?.message || "Failed to save pharmacy settings"
-      );
+      notify?.(error?.data?.message || "Failed to save pharmacy settings");
     }
   };
+
+  // ---------------------------------------------
+  // BLUETOOTH SELECTION
+  // ---------------------------------------------
+
+  const handleBluetoothSelection = (address) => {
+    setSelectedBluetoothAddress(address);
+
+    const device = bluetoothDevices.find((item) => item.address === address);
+
+    if (device) {
+      setBluetoothName(device.name);
+    }
+  };
+
+  // ---------------------------------------------
+  // SAVE PRINTER CONFIGURATION
+  // ---------------------------------------------
+
+  const handleConfigurePrinter = async () => {
+    setPrinterSaving(true);
+    setPrinterError("");
+
+    try {
+      if (connectionType === "usb") {
+        if (!selectedPrinter) {
+          throw new Error("Please select a USB printer");
+        }
+
+        await configurePrinter({
+          connectionType: "usb",
+          printerName: selectedPrinter,
+        });
+      } else {
+        if (!selectedBluetoothAddress) {
+          throw new Error("Please select a Bluetooth printer");
+        }
+
+        await configurePrinter({
+          connectionType: "bluetooth",
+          bluetoothName,
+          bluetoothAddress: selectedBluetoothAddress,
+          bluetoothChannel: Number(bluetoothChannel),
+          bluetoothDevicePath,
+        });
+      }
+
+      await refreshPrinter();
+
+      notify?.("Printer configured successfully");
+    } catch (error) {
+      setPrinterError(error.message);
+      notify?.(error.message || "Failed to configure printer");
+    } finally {
+      setPrinterSaving(false);
+    }
+  };
+
+  // ---------------------------------------------
+  // TEST PRINTING
+  // ---------------------------------------------
+
+  const handleTestPrinter = async () => {
+    if (!printerStatus?.configured) {
+      notify?.("Please configure a printer first");
+      return;
+    }
+
+    setPrinterTesting(true);
+    setPrinterError("");
+
+    try {
+      const receiptPharmacy = {
+        name: pharmacy?.name || "TEST PHARMACY",
+        phone_number: pharmacy?.phone_number || "",
+        email: pharmacy?.email || "",
+        address: pharmacy?.address || "",
+        registration_number: pharmacy?.registration_number || "",
+        kra_pin: pharmacy?.kra_pin || "",
+        website: pharmacy?.website || "",
+        currency: pharmacy?.currency || "KES",
+        logo: pharmacy?.logo || "",
+        branding: {
+          primaryColor: pharmacy?.branding?.primaryColor || "#16833a",
+          secondaryColor: pharmacy?.branding?.secondaryColor || "#12366a",
+          tagline: pharmacy?.branding?.tagline || "",
+        },
+      };
+
+      const sale = {
+        reference: `TEST-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        customerName: "Printer Test",
+        paymentMethod: "CASH",
+        totalAmount: 100,
+        amountPaid: 100,
+        changeAmount: 0,
+      };
+
+      const items = [
+        {
+          name: "Printer test item",
+          quantity: 1,
+          price: 100,
+          total: 100,
+        },
+      ];
+
+      await printReceipt({
+        pharmacy: receiptPharmacy,
+        sale,
+        items,
+      });
+
+      notify?.("Test receipt sent to printer successfully");
+    } catch (error) {
+      setPrinterError(error.message);
+      notify?.(error.message || "Test printing failed");
+    } finally {
+      setPrinterTesting(false);
+    }
+  };
+
+  // ---------------------------------------------
+  // LOADING / ERROR
+  // ---------------------------------------------
 
   if (isLoading) {
     return (
@@ -147,9 +399,14 @@ function SettingsPage({ notify }) {
     );
   }
 
+  // ---------------------------------------------
+  // UI
+  // ---------------------------------------------
+
   return (
     <form className="settings-grid" onSubmit={handleSave}>
-      {/* Pharmacy information */}
+      {/* PHARMACY INFORMATION */}
+
       <div className="panel">
         <h3>
           <Building2 /> Pharmacy information
@@ -216,7 +473,8 @@ function SettingsPage({ notify }) {
         </div>
       </div>
 
-      {/* Branding */}
+      {/* BRANDING */}
+
       <div className="panel">
         <h3>
           <Palette /> Pharmacy branding
@@ -287,7 +545,8 @@ function SettingsPage({ notify }) {
         </div>
       </div>
 
-      {/* Notifications */}
+      {/* NOTIFICATIONS */}
+
       <div className="panel">
         <h3>
           <Bell /> Notifications
@@ -324,15 +583,16 @@ function SettingsPage({ notify }) {
         </label>
       </div>
 
-      {/* Data backup */}
+      {/* DATA BACKUP */}
+
       <div className="panel">
         <h3>
           <ShieldCheck /> Data backup
         </h3>
 
         <p className="muted">
-          Create a database backup and restore it when required.
-          Connect these actions to your backend.
+          Create a database backup and restore it when required. Connect these
+          actions to your backend.
         </p>
 
         <button
@@ -347,13 +607,366 @@ function SettingsPage({ notify }) {
         </button>
       </div>
 
-      {/* Save */}
+      {/* PRINTER CONFIGURATION */}
+
+      <div className="panel printer-settings-panel">
+        <div className="printer-settings-heading">
+          <div>
+            <h3>
+              <Printer /> Receipt printer
+            </h3>
+
+            <p className="muted">
+              Connect a USB or Bluetooth thermal receipt printer.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="btn secondary printer-refresh-btn"
+            onClick={refreshPrinter}
+            disabled={printerLoading}
+          >
+            <RefreshCw
+              size={16}
+              className={printerLoading ? "animate-spin" : ""}
+            />
+            Refresh
+          </button>
+        </div>
+
+        {/* AGENT STATUS */}
+
+        <div className="printer-status-card">
+          <div className="printer-status-icon">
+            {printerLoading ? (
+              <Loader2 className="animate-spin" />
+            ) : printerStatus ? (
+              <CheckCircle2 />
+            ) : (
+              <AlertCircle />
+            )}
+          </div>
+
+          <div className="printer-status-details">
+            <strong>
+              {printerLoading
+                ? "Checking printer agent..."
+                : printerStatus
+                  ? "Printer agent connected"
+                  : "Printer agent unavailable"}
+            </strong>
+
+            <small>
+              {printerLoading
+                ? "Please wait"
+                : printerStatus
+                  ? `Running on ${printerStatus.platform || "your computer"}`
+                  : "Start the Pharmacy Printer Agent on this computer"}
+            </small>
+          </div>
+
+          <span
+            className={`printer-status-badge ${
+              printerStatus ? "online" : "offline"
+            }`}
+          >
+            {printerStatus ? "Online" : "Offline"}
+          </span>
+        </div>
+
+        {printerError && (
+          <div className="printer-error">
+            <AlertCircle size={16} />
+            <span>{printerError}</span>
+          </div>
+        )}
+
+        {/* CONNECTION TYPE */}
+
+        <div className="printer-selection">
+          <label>Printer connection type</label>
+
+          <div className="printer-connection-options">
+            <button
+              type="button"
+              className={`printer-connection-option ${
+                connectionType === "usb" ? "active" : ""
+              }`}
+              onClick={() => setConnectionType("usb")}
+            >
+              <Usb size={19} />
+              <span>
+                <strong>USB</strong>
+                <small>Connected through USB / CUPS</small>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`printer-connection-option ${
+                connectionType === "bluetooth" ? "active" : ""
+              }`}
+              onClick={() => setConnectionType("bluetooth")}
+            >
+              <Bluetooth size={19} />
+              <span>
+                <strong>Bluetooth</strong>
+                <small>Wireless RFCOMM printer</small>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* USB SELECTION */}
+
+        {connectionType === "usb" && (
+          <div className="printer-selection">
+            <label htmlFor="printer-selection">Installed USB printers</label>
+
+            <select
+              id="printer-selection"
+              value={selectedPrinter}
+              onChange={(e) => setSelectedPrinter(e.target.value)}
+              disabled={
+                !printerStatus || printerLoading || printers.length === 0
+              }
+            >
+              <option value="">Select a printer</option>
+
+              {printers.map((printer) => (
+                <option key={printer.name} value={printer.name}>
+                  {printer.name}
+                  {printer.isDefault ? " (Default)" : ""}
+                </option>
+              ))}
+            </select>
+
+            {!printerLoading && printerStatus && printers.length === 0 && (
+              <p className="muted">No installed USB printers found.</p>
+            )}
+          </div>
+        )}
+
+        {/* BLUETOOTH SELECTION */}
+
+        {connectionType === "bluetooth" && (
+          <div className="bluetooth-printer-settings">
+            <div className="bluetooth-discovery-heading">
+              <div>
+                <strong>Bluetooth devices</strong>
+                <p className="muted">
+                  Discover paired Bluetooth printers on this computer.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={refreshBluetoothDevices}
+                disabled={bluetoothLoading}
+              >
+                {bluetoothLoading ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Search size={16} />
+                )}
+                Discover
+              </button>
+            </div>
+
+            <label htmlFor="bluetooth-printer">Select Bluetooth printer</label>
+
+            <select
+              id="bluetooth-printer"
+              value={selectedBluetoothAddress}
+              onChange={(e) => handleBluetoothSelection(e.target.value)}
+            >
+              <option value="">Select a Bluetooth device</option>
+
+              {bluetoothDevices.map((device) => (
+                <option key={device.address} value={device.address}>
+                  {device.name} ({device.address})
+                </option>
+              ))}
+            </select>
+
+            <label>
+              Printer name
+              <input
+                value={bluetoothName}
+                onChange={(e) => setBluetoothName(e.target.value)}
+                placeholder="P58E"
+              />
+            </label>
+
+            <label>
+              Bluetooth MAC address
+              <input
+                value={selectedBluetoothAddress}
+                onChange={(e) =>
+                  setSelectedBluetoothAddress(e.target.value.toUpperCase())
+                }
+                placeholder="02:00:46:61:5F:5C"
+              />
+            </label>
+
+            <div className="bluetooth-fields">
+              <label>
+                RFCOMM channel
+                <input
+                  type="number"
+                  min="1"
+                  max="30"
+                  value={bluetoothChannel}
+                  onChange={(e) => setBluetoothChannel(e.target.value)}
+                />
+              </label>
+
+              <label>
+                Device path
+                <input
+                  value={bluetoothDevicePath}
+                  onChange={(e) => setBluetoothDevicePath(e.target.value)}
+                  placeholder="/dev/rfcomm0"
+                />
+              </label>
+            </div>
+
+            {bluetoothDevices.length === 0 && (
+              <p className="muted printer-help">
+                No Bluetooth devices discovered yet. Pair your printer using
+                your computer's Bluetooth settings, then select Discover.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* CURRENT PRINTER */}
+
+        {printerStatus?.configured && (
+          <div className="printer-current">
+            <div>
+              {printerStatus.connectionType === "bluetooth" ? (
+                <Bluetooth size={17} />
+              ) : (
+                <Usb size={17} />
+              )}
+
+              <span>Currently configured printer</span>
+            </div>
+
+            <strong>{printerStatus.printer}</strong>
+          </div>
+        )}
+
+        {/* CONNECTION INFORMATION */}
+
+        {printerStatus && (
+          <div className="printer-connection-info">
+            <span>
+              <Wifi size={15} />
+              {printerStatus.connection || "Local printer connection"}
+            </span>
+
+            {connectionType === "usb" ? (
+              <span>
+                <Printer size={15} />
+                {printers.length} USB printer(s) detected
+              </span>
+            ) : (
+              <span>
+                <Bluetooth size={15} />
+                {bluetoothDevices.length} Bluetooth device(s) detected
+              </span>
+            )}
+          </div>
+        )}
+
+        {connectionType === "bluetooth" &&
+          printerStatus?.connectionType === "bluetooth" && (
+            <div className="printer-connection-info">
+              <span>Device: {printerStatus.bluetoothDevicePath}</span>
+
+              <span
+                className={
+                  printerStatus.permissionGranted
+                    ? "printer-permission-ok"
+                    : "printer-permission-error"
+                }
+              >
+                {printerStatus.permissionGranted
+                  ? "Device permission granted"
+                  : "Device permission unavailable"}
+              </span>
+            </div>
+          )}
+
+        {/* ACTIONS */}
+
+        <div className="printer-actions">
+          <button
+            type="button"
+            className="btn primary"
+            onClick={handleConfigurePrinter}
+            disabled={
+              !printerStatus ||
+              printerSaving ||
+              printerLoading ||
+              (connectionType === "usb" && !selectedPrinter) ||
+              (connectionType === "bluetooth" && !selectedBluetoothAddress)
+            }
+          >
+            {printerSaving ? (
+              <>
+                <Loader2 size={16} className="animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <Save size={16} />
+                Save printer
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={handleTestPrinter}
+            disabled={
+              !printerStatus?.configured ||
+              printerTesting ||
+              printerLoading ||
+              printerStatus.connectionType !== connectionType
+            }
+          >
+            {printerTesting ? (
+              <>
+                <Loader2 size={16} className="animate-spin" />
+                Printing...
+              </>
+            ) : (
+              <>
+                <Printer size={16} />
+                Print test receipt
+              </>
+            )}
+          </button>
+        </div>
+
+        {!printerStatus && !printerLoading && (
+          <p className="muted printer-help">
+            Make sure the Printer Agent is running on this computer. Its local
+            address is http://127.0.0.1:3333.
+          </p>
+        )}
+      </div>
+
+      {/* SAVE PHARMACY SETTINGS */}
+
       <div className="settings-save">
-        <button
-          type="submit"
-          className="btn primary"
-          disabled={isSaving}
-        >
+        <button type="submit" className="btn primary" disabled={isSaving}>
           {isSaving ? (
             <>
               <Loader2 size={16} className="animate-spin" />

@@ -5,59 +5,106 @@ const PRINTER_URL =
 const PRINTER_TOKEN =
   import.meta.env.VITE_PRINTER_TOKEN || "";
 
-export async function getPrinterStatus() {
+async function printerRequest(endpoint, options = {}) {
+  const { authenticated = false, ...fetchOptions } = options;
+
+  const headers = {
+    ...(fetchOptions.body ? { "Content-Type": "application/json" } : {}),
+    ...(authenticated ? { "x-printer-token": PRINTER_TOKEN } : {}),
+    ...fetchOptions.headers,
+  };
+
+  let response;
+
   try {
-    const response = await fetch(`${PRINTER_URL}/api/status`);
-
-    if (!response.ok) {
-      throw new Error("Printer service is unavailable");
-    }
-
-    return await response.json();
-  } catch (error) {
+    response = await fetch(`${PRINTER_URL}${endpoint}`, {
+      ...fetchOptions,
+      headers,
+    });
+  } catch {
     throw new Error(
-      error.message || "Cannot connect to the local printer service"
+      "Cannot connect to the printer agent. Make sure the printer application is running."
     );
   }
+
+  let result;
+
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("Invalid response received from the printer agent.");
+  }
+
+  if (!response.ok || result.success === false) {
+    throw new Error(
+      result.message ||
+        result.error ||
+        `Printer request failed (${response.status}).`
+    );
+  }
+
+  return result;
 }
 
-export async function printReceipt({
-  pharmacy,
-  sale,
-  items,
-}) {
-  if (!PRINTER_TOKEN) {
-    throw new Error("Printer token is not configured");
+// Get printer agent status
+export async function getPrinterStatus() {
+  const result = await printerRequest("/api/status");
+  return result.data ?? result;
+}
+
+// Get available USB/CUPS printers
+export async function getAvailablePrinters() {
+  const result = await printerRequest("/api/printers");
+  return result.printers ?? result.data?.printers ?? [];
+}
+
+// Get paired/known Bluetooth devices
+export async function getAvailableBluetoothDevices() {
+  const result = await printerRequest("/api/bluetooth/devices");
+  return result.devices ?? result.data?.devices ?? [];
+}
+
+// Configure USB or Bluetooth printer
+export async function configurePrinter(config) {
+  const payload =
+    typeof config === "string"
+      ? {
+          connectionType: "usb",
+          printerName: config,
+        }
+      : config;
+
+  if (!payload || !payload.connectionType) {
+    throw new Error("Select a printer connection type.");
   }
 
-  if (!sale || !Array.isArray(items) || items.length === 0) {
-    throw new Error("Invalid receipt information");
+  if (payload.connectionType === "usb" && !payload.printerName) {
+    throw new Error("Select a USB printer.");
   }
 
-  try {
-    const response = await fetch(`${PRINTER_URL}/api/print`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-printer-token": PRINTER_TOKEN,
-      },
-      body: JSON.stringify({
-        pharmacy,
-        sale,
-        items,
-      }),
-    });
-
-    const result = await response.json();
-
-    if (!response.ok || !result.success) {
-      throw new Error(result.message || "Receipt printing failed");
-    }
-
-    return result;
-  } catch (error) {
-    throw new Error(
-      error.message || "Unable to print receipt"
-    );
+  if (
+    payload.connectionType === "bluetooth" &&
+    !payload.bluetoothAddress
+  ) {
+    throw new Error("Select a Bluetooth printer.");
   }
+
+  return printerRequest("/api/configure", {
+    method: "POST",
+    authenticated: true,
+    body: JSON.stringify(payload),
+  });
+}
+
+// Send receipt to the printer agent
+export async function printReceipt(receipt) {
+  if (!receipt) {
+    throw new Error("Receipt information is required.");
+  }
+
+  return printerRequest("/api/print", {
+    method: "POST",
+    authenticated: true,
+    body: JSON.stringify(receipt),
+  });
 }
