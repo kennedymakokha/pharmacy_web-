@@ -1,30 +1,118 @@
+const PRINTER_URL = (
+  import.meta.env.VITE_PRINTER_URL || "http://127.0.0.1:3333"
+).replace(/\/+$/, "");
 
-const PRINTER_URL =
-  import.meta.env.VITE_PRINTER_URL || "http://127.0.0.1:3333";
+const TOKEN_STORAGE_KEY = "pharmacy_printer_token";
 
-const PRINTER_TOKEN =
-  import.meta.env.VITE_PRINTER_TOKEN || "";
+export function getPrinterToken() {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
 
-async function printerRequest(endpoint, options = {}) {
-  const { authenticated = false, ...fetchOptions } = options;
+export function setPrinterToken(token) {
+  const value = String(token || "").trim();
 
-  const headers = {
-    ...(fetchOptions.body ? { "Content-Type": "application/json" } : {}),
-    ...(authenticated ? { "x-printer-token": PRINTER_TOKEN } : {}),
-    ...fetchOptions.headers,
-  };
+  if (!value) {
+    throw new Error("The printer agent did not provide a session token.");
+  }
 
+  localStorage.setItem(TOKEN_STORAGE_KEY, value);
+}
+
+export function clearPrinterToken() {
+  try {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore unavailable browser storage.
+  }
+}
+
+// Obtain a temporary browser session from the local printer agent.
+export async function pairPrinterAutomatically() {
   let response;
 
   try {
-    response = await fetch(`${PRINTER_URL}${endpoint}`, {
-      ...fetchOptions,
-      headers,
+    response = await fetch(`${PRINTER_URL}/api/pair`, {
+      method: "GET",
+      cache: "no-store",
+      targetAddressSpace: "loopback",
     });
   } catch {
     throw new Error(
-      "Cannot connect to the printer agent. Make sure the printer application is running."
+      "Cannot connect to the printer agent. Make sure it is installed and running on this computer."
     );
+  }
+
+  let result;
+
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("Invalid response received from the printer agent.");
+  }
+
+  if (!response.ok || !result.success || !result.token) {
+    throw new Error(
+      result.message || "Automatic printer pairing failed."
+    );
+  }
+
+  setPrinterToken(result.token);
+  return result;
+}
+
+// Common printer API request with automatic pairing and session renewal.
+async function printerRequest(endpoint, options = {}) {
+  const {
+    authenticated = false,
+    authToken,
+    ...fetchOptions
+  } = options;
+
+  const sendRequest = async (token) => {
+    const headers = {
+      ...(fetchOptions.body
+        ? { "Content-Type": "application/json" }
+        : {}),
+      ...(authenticated ? { "x-printer-token": token } : {}),
+      ...fetchOptions.headers,
+    };
+
+    try {
+      return await fetch(`${PRINTER_URL}${endpoint}`, {
+        ...fetchOptions,
+        headers,
+        cache: "no-store",
+        targetAddressSpace: "loopback",
+      });
+    } catch {
+      throw new Error(
+        "Cannot connect to the printer agent. Make sure the printer application is running."
+      );
+    }
+  };
+
+  let token = authToken ?? (authenticated ? getPrinterToken() : "");
+  let response;
+
+  if (authenticated && !token) {
+    const pairing = await pairPrinterAutomatically();
+    token = pairing.token;
+  }
+
+  response = await sendRequest(token);
+
+  // An expired session is renewed automatically, then the request is retried once.
+  if (authenticated && response.status === 401 && !authToken) {
+    clearPrinterToken();
+
+    const pairing = await pairPrinterAutomatically();
+    token = pairing.token;
+
+    response = await sendRequest(token);
   }
 
   let result;
@@ -46,25 +134,35 @@ async function printerRequest(endpoint, options = {}) {
   return result;
 }
 
-// Get printer agent status
+// Verify a supplied token. Retained for compatibility with existing Settings code.
+export async function verifyPrinterToken(token) {
+  const value = String(token || "").trim();
+
+  if (!value) {
+    throw new Error("Enter the printer token.");
+  }
+
+  return printerRequest("/api/auth/check", {
+    authenticated: true,
+    authToken: value,
+  });
+}
+
 export async function getPrinterStatus() {
   const result = await printerRequest("/api/status");
   return result.data ?? result;
 }
 
-// Get available USB/CUPS printers
 export async function getAvailablePrinters() {
   const result = await printerRequest("/api/printers");
   return result.printers ?? result.data?.printers ?? [];
 }
 
-// Get paired/known Bluetooth devices
 export async function getAvailableBluetoothDevices() {
   const result = await printerRequest("/api/bluetooth/devices");
   return result.devices ?? result.data?.devices ?? [];
 }
 
-// Configure USB or Bluetooth printer
 export async function configurePrinter(config) {
   const payload =
     typeof config === "string"
@@ -96,7 +194,6 @@ export async function configurePrinter(config) {
   });
 }
 
-// Send receipt to the printer agent
 export async function printReceipt(receipt) {
   if (!receipt) {
     throw new Error("Receipt information is required.");

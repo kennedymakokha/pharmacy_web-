@@ -280,3 +280,205 @@
   }
 }
 }
+
+/* Secure printer pairing */
+.printer-pairing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 16px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 10px;
+  background: var(--card-background, #fff);
+}
+
+.printer-pairing-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.printer-pairing-heading > svg {
+  color: #16833a;
+  flex-shrink: 0;
+}
+
+.printer-pairing-heading strong {
+  display: block;
+}
+
+.printer-pairing-heading p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+.printer-pairing-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+}
+
+.printer-pairing-indicator {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.printer-pairing-indicator.paired {
+  background: #16a34a;
+}
+
+.printer-pairing-indicator.unpaired {
+  background: #dc2626;
+}
+
+.printer-pairing-input {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.printer-pairing-input label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.printer-pairing-input input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 8px;
+  background: var(--input-background, #fff);
+  color: inherit;
+}
+
+.printer-pairing-input button,
+.printer-pairing-card > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  align-self: flex-start;
+}
+
+.printer-pairing-message {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 12px;
+}
+
+.printer-pairing-message.success {
+  color: #15803d;
+}
+
+.printer-pairing-help {
+  margin: 0;
+  font-size: 12px;
+}
+
+.printer-pairing-help code {
+  overflow-wrap: anywhere;
+}
+
+/* Secure printer pairing */
+.printer-pairing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 16px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 10px;
+  background: var(--card-background, #fff);
+}
+
+.printer-pairing-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.printer-pairing-heading > svg {
+  color: #16833a;
+  flex-shrink: 0;
+}
+
+.printer-pairing-heading strong {
+  display: block;
+}
+
+.printer-pairing-heading p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+.printer-pairing-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+}
+
+.printer-pairing-indicator {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.printer-pairing-indicator.paired {
+  background: #16a34a;
+}
+
+.printer-pairing-indicator.unpaired {
+  background: #dc2626;
+}
+
+.printer-pairing-input {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.printer-pairing-input label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.printer-pairing-input input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 8px;
+  background: var(--input-background, #fff);
+  color: inherit;
+}
+
+.printer-pairing-input button,
+.printer-pairing-card > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  align-self: flex-start;
+}
+
+.printer-pairing-message {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 12px;
+}
+
+.printer-pairing-message.success {
+  color: #15803d;
+}
+
+.printer-pairing-help {
+  margin: 0;
+  font-size: 12px;
+}
+
+.printer-pairing-help code {
+  overflow-wrap: anywhere;
+}

@@ -28,6 +28,7 @@ import {
   getAvailableBluetoothDevices,
   configurePrinter,
   printReceipt,
+  pairPrinterAutomatically,
 } from "../../app/services/printerService";
 
 
@@ -83,6 +84,13 @@ function SettingsPage({ notify }) {
   const [printerTesting, setPrinterTesting] = useState(false);
   const [printerError, setPrinterError] = useState("");
 
+  // Automatic printer pairing state
+  const [printerPaired, setPrinterPaired] = useState(false);
+  const [printerPairing, setPrinterPairing] = useState(false);
+  const [printerPairingMessage, setPrinterPairingMessage] = useState(
+    "Connect to the printer agent to begin."
+  );
+
   // ---------------------------------------------
   // PHARMACY DATA
   // ---------------------------------------------
@@ -91,6 +99,7 @@ function SettingsPage({ notify }) {
   useEffect(() => {
     notifyRef.current = notify;
   }, [notify]);
+
   useEffect(() => {
     if (!pharmacy) return;
 
@@ -271,10 +280,43 @@ const refreshPrinter = useCallback(async () => {
   };
 
   // ---------------------------------------------
+  // PRINTER TOKEN PAIRING
+  // ---------------------------------------------
+
+  const handlePairPrinter = async () => {
+    setPrinterPairing(true);
+    setPrinterPairingMessage("Connecting to the printer agent...");
+    setPrinterError("");
+
+    try {
+      await pairPrinterAutomatically();
+
+      setPrinterPaired(true);
+      setPrinterPairingMessage(
+        "This browser is securely connected to the printer."
+      );
+
+      notify?.("Printer connected successfully");
+    } catch (error) {
+      setPrinterPaired(false);
+      setPrinterPairingMessage(
+        error.message || "Automatic printer pairing failed."
+      );
+    } finally {
+      setPrinterPairing(false);
+    }
+  };
+
+  // ---------------------------------------------
   // SAVE PRINTER CONFIGURATION
   // ---------------------------------------------
 
   const handleConfigurePrinter = async () => {
+    if (!printerPaired) {
+      setPrinterError("Pair this browser with the printer before configuring it.");
+      return;
+    }
+
     setPrinterSaving(true);
     setPrinterError("");
 
@@ -318,6 +360,11 @@ const refreshPrinter = useCallback(async () => {
   // ---------------------------------------------
 
   const handleTestPrinter = async () => {
+    if (!printerPaired) {
+      setPrinterError("Pair this browser with the printer before testing it.");
+      return;
+    }
+
     if (!printerStatus?.configured) {
       notify?.("Please configure a printer first");
       return;
@@ -675,6 +722,57 @@ const refreshPrinter = useCallback(async () => {
           </span>
         </div>
 
+        {/* PRINTER SECURITY AND PAIRING */}
+
+        <div className="printer-pairing-card">
+          <div className="printer-pairing-heading">
+            <ShieldCheck size={20} />
+            <div>
+              <strong>Secure printer pairing</strong>
+              <p className="muted">
+                Pair this browser with the printer agent installed on this computer.
+              </p>
+            </div>
+          </div>
+
+          <div className="printer-pairing-status">
+            <span className={`printer-pairing-indicator ${printerPaired ? "paired" : "unpaired"}`} />
+            <strong>{printerPaired ? "Browser paired" : "Browser not paired"}</strong>
+          </div>
+
+          {!printerPaired && (
+            <button
+              type="button"
+              className="btn primary"
+              onClick={handlePairPrinter}
+              disabled={printerPairing}
+            >
+              {printerPairing ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Connecting...
+                </>
+              ) : (
+                <>
+                  <RefreshCw size={16} />
+                  Reconnect printer
+                </>
+              )}
+            </button>
+          )}
+
+          {printerPairingMessage && (
+            <p className={`printer-pairing-message ${printerPaired ? "success" : ""}`}>
+              {printerPairingMessage}
+            </p>
+          )}
+
+          <p className="muted printer-pairing-help">
+            The browser connects securely to the printer agent automatically.
+            No installation token or terminal commands are required.
+          </p>
+        </div>
+
         {printerError && (
           <div className="printer-error">
             <AlertCircle size={16} />
@@ -910,6 +1008,7 @@ const refreshPrinter = useCallback(async () => {
             className="btn primary"
             onClick={handleConfigurePrinter}
             disabled={
+              !printerPaired ||
               !printerStatus ||
               printerSaving ||
               printerLoading ||
@@ -935,6 +1034,7 @@ const refreshPrinter = useCallback(async () => {
             className="btn secondary"
             onClick={handleTestPrinter}
             disabled={
+              !printerPaired ||
               !printerStatus?.configured ||
               printerTesting ||
               printerLoading ||
