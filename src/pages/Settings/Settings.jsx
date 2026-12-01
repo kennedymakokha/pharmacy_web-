@@ -69,6 +69,7 @@ function SettingsPage({ notify }) {
   const [bluetoothDevices, setBluetoothDevices] = useState([]);
 
   const [connectionType, setConnectionType] = useState("usb");
+  const [paperProfile, setPaperProfile] = useState("58mm");
 
   const [selectedPrinter, setSelectedPrinter] = useState("");
   const [selectedBluetoothAddress, setSelectedBluetoothAddress] = useState("");
@@ -170,6 +171,7 @@ const refreshPrinter = useCallback(async () => {
 
     setPrinterStatus(status);
     setConnectionType(status.connectionType || "usb");
+    setPaperProfile(status.paperProfile || "58mm");
 
     if (status.connectionType === "bluetooth") {
       setSelectedBluetoothAddress(
@@ -329,6 +331,7 @@ const refreshPrinter = useCallback(async () => {
         await configurePrinter({
           connectionType: "usb",
           printerName: selectedPrinter,
+          paperProfile,
         });
       } else {
         if (!selectedBluetoothAddress) {
@@ -341,6 +344,7 @@ const refreshPrinter = useCallback(async () => {
           bluetoothAddress: selectedBluetoothAddress,
           bluetoothChannel: Number(bluetoothChannel),
           bluetoothDevicePath,
+          paperProfile,
         });
       }
 
@@ -814,6 +818,28 @@ const refreshPrinter = useCallback(async () => {
               </span>
             </button>
           </div>
+        </div>
+
+        {/* THERMAL PAPER PROFILE */}
+
+        <div className="printer-selection">
+          <label htmlFor="printer-paper-profile">Thermal paper width</label>
+
+          <select
+            id="printer-paper-profile"
+            value={paperProfile}
+            onChange={(e) => setPaperProfile(e.target.value)}
+            disabled={!printerStatus || printerLoading}
+          >
+            <option value="58mm">58mm — Compact receipt</option>
+            <option value="80mm">80mm — Standard receipt</option>
+            <option value="100mm">100mm — Wide receipt</option>
+          </select>
+
+          <p className="muted">
+            Choose the paper width supported by your thermal printer.
+            Save printer settings to apply the selected profile.
+          </p>
         </div>
 
         {/* USB SELECTION */}

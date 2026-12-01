@@ -1,4 +1,3 @@
-
 import React, { useMemo, useState } from "react";
 import {
   Plus,
@@ -11,15 +10,39 @@ import {
   User,
   Pill,
   CheckCircle,
+  Trash2,
 } from "lucide-react";
 
 import { useGetMedicinesQuery } from "../../app/services/medicineApi";
+import { useGetMyPharmacyQuery } from "../../app/services/pharmacyApi";
+import { printReceipt } from "../../app/services/printerService";
 
 import {
   useGetPrescriptionsQuery,
   useCreatePrescriptionMutation,
   useVerifyPrescriptionMutation,
 } from "../../app/services/prescriptionApi";
+
+const FREQUENCIES = [
+  { value: "OD", label: "OD — Once daily" },
+  { value: "BD", label: "BD — Twice daily" },
+  { value: "TID", label: "TID — Three times daily" },
+  { value: "TDS", label: "TDS — Three times daily" },
+  { value: "QID", label: "QID — Four times daily" },
+  { value: "PRN", label: "PRN — As needed" },
+  { value: "Mane", label: "Mane — In the morning" },
+  { value: "Nocte", label: "Nocte — At night" },
+  { value: "STAT", label: "STAT — Immediately / once" },
+];
+
+const createEmptyMedicine = () => ({
+  medicine: "",
+  dose: "",
+  frequency: "",
+  duration: "",
+  quantity: "",
+  instructions: "",
+});
 
 function PrescriptionsPage() {
   const [search, setSearch] = useState("");
@@ -28,9 +51,29 @@ function PrescriptionsPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
+  const { data: pharmacyResponse } = useGetMyPharmacyQuery();
+  const pharmacy = pharmacyResponse?.data;
+
+  const receiptPharmacy = useMemo(() => ({
+    name: pharmacy?.name || "PHARMACY",
+    phone_number: pharmacy?.phone_number || "",
+    email: pharmacy?.email || "",
+    address: pharmacy?.address || "",
+    registration_number: pharmacy?.registration_number || "",
+    kra_pin: pharmacy?.kra_pin || "",
+    website: pharmacy?.website || "",
+    currency: pharmacy?.currency || "KES",
+    logo: pharmacy?.logo || "",
+    branding: {
+      primaryColor: pharmacy?.branding?.primaryColor || "#16833a",
+      secondaryColor: pharmacy?.branding?.secondaryColor || "#12366a",
+      tagline: pharmacy?.branding?.tagline || "",
+    },
+  }), [pharmacy]);
+
   const [form, setForm] = useState({
     patient: "",
-    medicine: "",
+    medicines: [createEmptyMedicine()],
     notes: "",
   });
 
@@ -83,7 +126,7 @@ function PrescriptionsPage() {
   const resetForm = () => {
     setForm({
       patient: "",
-      medicine: "",
+      medicines: [createEmptyMedicine()],
       notes: "",
     });
     setErrorMessage("");
@@ -94,12 +137,44 @@ function PrescriptionsPage() {
     resetForm();
   };
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
+  const handlePatientChange = (e) => {
     setForm((prev) => ({
       ...prev,
-      [name]: value,
+      patient: e.target.value,
+    }));
+  };
+
+  const handleNotesChange = (e) => {
+    setForm((prev) => ({
+      ...prev,
+      notes: e.target.value,
+    }));
+  };
+
+  const handleMedicineChange = (index, field, value) => {
+    setForm((prev) => ({
+      ...prev,
+      medicines: prev.medicines.map((item, itemIndex) =>
+        itemIndex === index
+          ? { ...item, [field]: value }
+          : item
+      ),
+    }));
+  };
+
+  const addMedicine = () => {
+    setForm((prev) => ({
+      ...prev,
+      medicines: [...prev.medicines, createEmptyMedicine()],
+    }));
+  };
+
+  const removeMedicine = (index) => {
+    setForm((prev) => ({
+      ...prev,
+      medicines: prev.medicines.filter(
+        (_, itemIndex) => itemIndex !== index
+      ),
     }));
   };
 
@@ -108,20 +183,83 @@ function PrescriptionsPage() {
     setErrorMessage("");
     setSuccessMessage("");
 
-    if (!form.patient.trim() || !form.medicine) {
-      setErrorMessage("Patient name and medicine are required.");
+    if (!form.patient.trim()) {
+      setErrorMessage("Enter the patient's name.");
       return;
     }
 
+    if (!form.medicines.length) {
+      setErrorMessage("Add at least one medicine.");
+      return;
+    }
+
+    for (let index = 0; index < form.medicines.length; index++) {
+      const item = form.medicines[index];
+
+      if (
+        !item.medicine ||
+        !item.dose.trim() ||
+        !item.frequency ||
+        !item.duration.trim() ||
+        !String(item.quantity).trim()
+      ) {
+        setErrorMessage(
+          `Complete the medicine, dose, frequency, duration and quantity for medicine ${index + 1}.`
+        );
+        return;
+      }
+
+      if (!Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1) {
+        setErrorMessage(
+          `Enter a valid whole-number quantity for medicine ${index + 1}.`
+        );
+        return;
+      }
+    }
+
     try {
-      await createPrescription({
+      const payload = {
         patient: form.patient.trim(),
-        medicine: form.medicine,
         notes: form.notes.trim(),
-      }).unwrap();
+        medicines: form.medicines.map((item) => ({
+          medicine: item.medicine,
+          dose: item.dose.trim(),
+          frequency: item.frequency,
+          duration: item.duration.trim(),
+          quantity: Number(item.quantity),
+          instructions: item.instructions.trim(),
+        })),
+      };
+
+      const response = await createPrescription(payload).unwrap();
+      const savedPrescription = response?.data ?? response;
 
       closeModal();
-      setSuccessMessage("Prescription recorded successfully.");
+
+      try {
+        await printReceipt({
+          type: "prescription",
+          pharmacy: receiptPharmacy,
+          prescription: {
+            reference: savedPrescription.reference,
+            createdAt: savedPrescription.createdAt,
+            patient: savedPrescription.patient,
+            medicineName: savedPrescription.medicineName,
+            medicines: savedPrescription.medicines || payload.medicines,
+            notes: savedPrescription.notes,
+            status: savedPrescription.status,
+            verifiedAt: savedPrescription.verifiedAt,
+          },
+        });
+
+        setSuccessMessage(
+          `Prescription ${savedPrescription.reference} saved and patient copy printed successfully.`
+        );
+      } catch (printError) {
+        setSuccessMessage(
+          `Prescription ${savedPrescription.reference} saved successfully, but patient copy printing failed: ${printError?.message || "Printer error."}`
+        );
+      }
     } catch (error) {
       setErrorMessage(
         error?.data?.message || "Unable to record prescription."
@@ -159,12 +297,31 @@ function PrescriptionsPage() {
     });
   };
 
+  const getPrescriptionMedicines = (prescription) => {
+    if (
+      Array.isArray(prescription.medicines) &&
+      prescription.medicines.length
+    ) {
+      return prescription.medicines;
+    }
+
+    if (prescription.medicineName || prescription.medicine?.name) {
+      return [{
+        medicineName:
+          prescription.medicineName || prescription.medicine?.name,
+      }];
+    }
+
+    return [];
+  };
+
   return (
     <div className="panel prescriptions-page">
       <div className="toolbar">
         <div>
           <p className="muted">
-            Record prescriptions and verify them before dispensing.
+            Record prescriptions containing one or more medicines and verify
+            them before dispensing.
           </p>
         </div>
 
@@ -192,7 +349,6 @@ function PrescriptionsPage() {
         </div>
       )}
 
-      {/* SUMMARY */}
       <div className="prescription-stats">
         <div className="prescription-stat">
           <span className="prescription-stat-icon">
@@ -225,7 +381,6 @@ function PrescriptionsPage() {
         </div>
       </div>
 
-      {/* FILTERS */}
       <div className="prescription-filters">
         <div className="supplier-search prescription-search">
           <Search size={17} />
@@ -251,14 +406,13 @@ function PrescriptionsPage() {
         </select>
       </div>
 
-      {/* TABLE */}
       <div className="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Reference</th>
               <th>Patient</th>
-              <th>Medicine</th>
+              <th>Medicines</th>
               <th>Date recorded</th>
               <th>Status</th>
               <th>Action</th>
@@ -286,63 +440,72 @@ function PrescriptionsPage() {
                 </td>
               </tr>
             ) : (
-              prescriptions.map((prescription) => (
-                <tr key={prescription._id}>
-                  <td>
-                    <strong>{prescription.reference}</strong>
-                  </td>
+              prescriptions.map((prescription) => {
+                const prescriptionMedicines =
+                  getPrescriptionMedicines(prescription);
 
-                  <td>{prescription.patient}</td>
+                return (
+                  <tr key={prescription._id}>
+                    <td>
+                      <strong>{prescription.reference}</strong>
+                    </td>
 
-                  <td>
-                    {prescription.medicineName ||
-                      prescription.medicine?.name ||
-                      "—"}
-                  </td>
+                    <td>{prescription.patient}</td>
 
-                  <td>{formatDate(prescription.createdAt)}</td>
+                    <td>
+                      <div className="prescription-medicine-list">
+                        {prescriptionMedicines.map((item, index) => (
+                          <span key={`${prescription._id}-${index}`}>
+                            {index + 1}. {item.medicineName || item.medicine?.name || "Medicine"}
+                          </span>
+                        ))}
+                        {prescriptionMedicines.length === 0 && "—"}
+                      </div>
+                    </td>
 
-                  <td>
-                    <span
-                      className={`pill ${
-                        prescription.status === "Verified"
-                          ? "green-pill"
-                          : "orange-pill"
-                      }`}
-                    >
-                      {prescription.status}
-                    </span>
-                  </td>
+                    <td>{formatDate(prescription.createdAt)}</td>
 
-                  <td>
-                    {prescription.status === "Pending" ? (
-                      <button
-                        className="btn small secondary"
-                        disabled={isVerifying}
-                        onClick={() => handleVerify(prescription)}
+                    <td>
+                      <span
+                        className={`pill ${
+                          prescription.status === "Verified"
+                            ? "green-pill"
+                            : "orange-pill"
+                        }`}
                       >
-                        {isVerifying ? (
-                          <Loader2 size={14} className="spin" />
-                        ) : (
-                          <ShieldCheck size={14} />
-                        )}
-                        Verify
-                      </button>
-                    ) : (
-                      <span className="muted verified-label">
-                        <CheckCircle size={14} />
-                        Verified
+                        {prescription.status}
                       </span>
-                    )}
-                  </td>
-                </tr>
-              ))
+                    </td>
+
+                    <td>
+                      {prescription.status === "Pending" ? (
+                        <button
+                          className="btn small secondary"
+                          disabled={isVerifying}
+                          onClick={() => handleVerify(prescription)}
+                        >
+                          {isVerifying ? (
+                            <Loader2 size={14} className="spin" />
+                          ) : (
+                            <ShieldCheck size={14} />
+                          )}
+                          Verify
+                        </button>
+                      ) : (
+                        <span className="muted verified-label">
+                          <CheckCircle size={14} />
+                          Verified
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
 
-      {/* ADD PRESCRIPTION MODAL */}
       {showModal && (
         <div
           className="modal-overlay"
@@ -355,7 +518,7 @@ function PrescriptionsPage() {
               <div>
                 <h3>New prescription</h3>
                 <p className="muted">
-                  Record a patient's prescription for verification.
+                  Add all medicines prescribed for this patient.
                 </p>
               </div>
 
@@ -363,6 +526,7 @@ function PrescriptionsPage() {
                 type="button"
                 className="icon-btn"
                 onClick={closeModal}
+                disabled={isCreating}
               >
                 <X size={19} />
               </button>
@@ -380,60 +544,192 @@ function PrescriptionsPage() {
                 <div className="prescription-input">
                   <User size={17} />
                   <input
-                    name="patient"
                     value={form.patient}
-                    onChange={handleChange}
+                    onChange={handlePatientChange}
                     placeholder="Enter patient full name"
                     required
                   />
                 </div>
               </div>
 
-              <div className="form-group">
-                <label>Medicine *</label>
-                <div className="prescription-input">
-                  <Pill size={17} />
-
-                  <select
-                    name="medicine"
-                    value={form.medicine}
-                    onChange={handleChange}
-                    required
-                    disabled={medicinesLoading}
-                  >
-                    <option value="">
-                      {medicinesLoading
-                        ? "Loading medicines..."
-                        : "Select medicine"}
-                    </option>
-
-                    {medicines.map((medicine) => (
-                      <option
-                        key={medicine._id}
-                        value={medicine._id}
-                      >
-                        {medicine.name}
-                        {medicine.batch ? ` - ${medicine.batch}` : ""}
-                      </option>
-                    ))}
-                  </select>
+              <div className="prescription-medicines-heading">
+                <div>
+                  <h4>Prescribed medicines</h4>
+                  <p className="muted">
+                    Enter the instructions exactly as prescribed.
+                  </p>
                 </div>
 
-                {!medicinesLoading && medicines.length === 0 && (
-                  <small className="muted">
-                    No medicines available. Register a medicine first.
-                  </small>
-                )}
+                <button
+                  type="button"
+                  className="btn secondary small"
+                  onClick={addMedicine}
+                  disabled={isCreating || form.medicines.length >= 30}
+                >
+                  <Plus size={15} />
+                  Add medicine
+                </button>
+              </div>
+
+              {form.medicines.map((item, index) => (
+                <div className="prescription-medicine-card" key={index}>
+                  <div className="prescription-medicine-card-header">
+                    <strong>
+                      <Pill size={16} />
+                      Medicine {index + 1}
+                    </strong>
+
+                    {form.medicines.length > 1 && (
+                      <button
+                        type="button"
+                        className="prescription-remove-medicine"
+                        onClick={() => removeMedicine(index)}
+                        disabled={isCreating}
+                        title="Remove medicine"
+                      >
+                        <Trash2 size={15} />
+                        Remove
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="form-group">
+                    <label>Medicine *</label>
+                    <div className="prescription-input">
+                      <Pill size={17} />
+                      <select
+                        value={item.medicine}
+                        onChange={(e) =>
+                          handleMedicineChange(index, "medicine", e.target.value)
+                        }
+                        required
+                        disabled={medicinesLoading || isCreating}
+                      >
+                        <option value="">
+                          {medicinesLoading
+                            ? "Loading medicines..."
+                            : "Select medicine"}
+                        </option>
+
+                        {medicines.map((medicine) => (
+                          <option
+                            key={medicine._id}
+                            value={medicine._id}
+                          >
+                            {medicine.name}
+                            {medicine.batch ? ` - ${medicine.batch}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="prescription-fields-grid">
+                    <div className="form-group">
+                      <label>Dose *</label>
+                      <input
+                        className="prescription-field"
+                        value={item.dose}
+                        onChange={(e) =>
+                          handleMedicineChange(index, "dose", e.target.value)
+                        }
+                        placeholder="As prescribed, e.g. 1 tablet"
+                        required
+                        disabled={isCreating}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label>Frequency *</label>
+                      <select
+                        className="prescription-field"
+                        value={item.frequency}
+                        onChange={(e) =>
+                          handleMedicineChange(index, "frequency", e.target.value)
+                        }
+                        required
+                        disabled={isCreating}
+                      >
+                        <option value="">Select frequency</option>
+                        {FREQUENCIES.map((frequency) => (
+                          <option
+                            key={frequency.value}
+                            value={frequency.value}
+                          >
+                            {frequency.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-group">
+                      <label>Duration *</label>
+                      <input
+                        className="prescription-field"
+                        value={item.duration}
+                        onChange={(e) =>
+                          handleMedicineChange(index, "duration", e.target.value)
+                        }
+                        placeholder="e.g. 5 days"
+                        required
+                        disabled={isCreating}
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label>Quantity to dispense *</label>
+                      <input
+                        className="prescription-field"
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={item.quantity}
+                        onChange={(e) =>
+                          handleMedicineChange(index, "quantity", e.target.value)
+                        }
+                        placeholder="Quantity"
+                        required
+                        disabled={isCreating}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Additional instructions</label>
+                    <input
+                      className="prescription-field"
+                      value={item.instructions}
+                      onChange={(e) =>
+                        handleMedicineChange(index, "instructions", e.target.value)
+                      }
+                      placeholder="e.g. Take after meals, if specified"
+                      disabled={isCreating}
+                    />
+                  </div>
+                </div>
+              ))}
+
+              {!medicinesLoading && medicines.length === 0 && (
+                <small className="muted">
+                  No medicines available. Register a medicine first.
+                </small>
+              )}
+
+              <div className="prescription-frequency-note">
+                Frequency abbreviations are shown with their meanings.
+                Confirm every instruction against the prescriber's directions.
+                OD can be ambiguous in some clinical contexts; clarify whenever
+                there is uncertainty.
               </div>
 
               <div className="form-group">
-                <label>Prescription notes</label>
+                <label>General prescription notes</label>
                 <textarea
-                  name="notes"
                   value={form.notes}
-                  onChange={handleChange}
-                  placeholder="Dosage, instructions or additional notes..."
-                  rows={4}
+                  onChange={handleNotesChange}
+                  placeholder="Additional notes for this prescription..."
+                  rows={3}
+                  disabled={isCreating}
                 />
               </div>
 

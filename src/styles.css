@@ -4310,3 +4310,179 @@ tbody tr:hover {
 }
 
 }
+/* ==========================================
+   MULTI-MEDICINE PRESCRIPTIONS
+========================================== */
+
+.prescription-modal {
+  width: min(900px, calc(100% - 30px));
+}
+
+.prescription-modal .modal-header p {
+  margin: 5px 0 0;
+  font-size: 13px;
+}
+
+.prescription-modal .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.prescription-modal .form-group > label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-color, #374151);
+}
+
+.prescription-medicines-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.prescription-medicines-heading h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.prescription-medicines-heading p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.prescription-medicine-card {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 17px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 10px;
+  background: var(--card-background, rgba(128, 128, 128, 0.025));
+}
+
+.prescription-medicine-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+}
+
+.prescription-medicine-card-header strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.prescription-medicine-card-header strong svg {
+  color: var(--primary, #3c58a8);
+}
+
+.prescription-remove-medicine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.prescription-remove-medicine:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.prescription-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.prescription-field {
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 7px;
+  outline: none;
+  background: transparent;
+  color: var(--text-color, inherit);
+  font: inherit;
+  font-size: 13px;
+}
+
+.prescription-field:focus {
+  border-color: var(--primary, #3c58a8);
+}
+
+.prescription-field:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.prescription-field option {
+  color: #111827;
+  background: #fff;
+}
+
+.prescription-frequency-note {
+  padding: 11px 13px;
+  border-left: 3px solid var(--primary, #3c58a8);
+  border-radius: 4px;
+  background: rgba(60, 88, 168, 0.06);
+  color: var(--muted-color, #6b7280);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.prescription-medicine-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  font-size: 13px;
+}
+
+.prescription-medicine-list span {
+  line-height: 1.45;
+}
+
+.prescription-modal .modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 5px;
+}
+
+@media (max-width: 650px) {
+  .prescription-modal {
+    width: calc(100% - 20px);
+    max-height: 94vh;
+    padding: 16px;
+  }
+
+  .prescription-fields-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .prescription-medicines-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .prescription-medicine-card {
+    padding: 12px;
+  }
+}
+

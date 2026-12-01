@@ -7,9 +7,12 @@ import {
   X,
   RefreshCw,
   Package,
+  Printer,
 } from "lucide-react";
 
 import { useGetMedicinesQuery } from "../../app/services/medicineApi";
+import { useGetMyPharmacyQuery } from "../../app/services/pharmacyApi";
+import { printReceipt } from "../../app/services/printerService";
 import {
   useGetPurchasesQuery,
   useCreatePurchaseMutation,
@@ -48,6 +51,27 @@ function PurchasesPage() {
   });
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [printingPurchaseId, setPrintingPurchaseId] = useState("");
+
+  const { data: pharmacyResponse } = useGetMyPharmacyQuery();
+  const pharmacy = pharmacyResponse?.data;
+
+  const receiptPharmacy = useMemo(() => ({
+    name: pharmacy?.name || "PHARMACY",
+    phone_number: pharmacy?.phone_number || "",
+    email: pharmacy?.email || "",
+    address: pharmacy?.address || "",
+    registration_number: pharmacy?.registration_number || "",
+    kra_pin: pharmacy?.kra_pin || "",
+    website: pharmacy?.website || "",
+    currency: pharmacy?.currency || "KES",
+    logo: pharmacy?.logo || "",
+    branding: {
+      primaryColor: pharmacy?.branding?.primaryColor || "#16833a",
+      secondaryColor: pharmacy?.branding?.secondaryColor || "#12366a",
+      tagline: pharmacy?.branding?.tagline || "",
+    },
+  }), [pharmacy]);
 
   const {
     data: purchasesResponse,
@@ -135,16 +159,43 @@ function PurchasesPage() {
     }
 
     try {
-      await createPurchase({
+      const response = await createPurchase({
         supplier: form.supplier.trim(),
         medicine: form.medicine,
         quantity,
         unitCost,
       }).unwrap();
 
+      const savedPurchase = response?.data ?? response;
+
       resetForm();
       setShowForm(false);
-      setSuccessMessage("Purchase order created successfully.");
+
+      try {
+        await printReceipt({
+          type: "purchase",
+          pharmacy: receiptPharmacy,
+          purchase: {
+            orderNumber: savedPurchase.orderNumber,
+            createdAt: savedPurchase.createdAt,
+            supplier: savedPurchase.supplier,
+            medicineName: savedPurchase.medicineName,
+            quantity: savedPurchase.quantity,
+            unitCost: savedPurchase.unitCost,
+            totalCost: savedPurchase.totalCost,
+            status: savedPurchase.status,
+            receivedAt: savedPurchase.receivedAt,
+          },
+        });
+
+        setSuccessMessage(
+          `Purchase order ${savedPurchase.orderNumber} saved and printed successfully.`
+        );
+      } catch (printError) {
+        setSuccessMessage(
+          `Purchase order ${savedPurchase.orderNumber} saved successfully, but printing failed: ${getErrorMessage(printError)}`
+        );
+      }
     } catch (err) {
       setFormError(getErrorMessage(err));
     }
@@ -161,12 +212,68 @@ function PurchasesPage() {
     setFormError("");
 
     try {
-      await receivePurchase(purchase._id).unwrap();
-      setSuccessMessage(
-        `${purchase.orderNumber} received. Medicine stock has been updated.`
-      );
+      const response = await receivePurchase(purchase._id).unwrap();
+      const savedPurchase = response?.data ?? response;
+
+      try {
+        await printReceipt({
+          type: "purchase",
+          pharmacy: receiptPharmacy,
+          purchase: {
+            orderNumber: savedPurchase.orderNumber,
+            createdAt: savedPurchase.createdAt,
+            supplier: savedPurchase.supplier,
+            medicineName: savedPurchase.medicineName,
+            quantity: savedPurchase.quantity,
+            unitCost: savedPurchase.unitCost,
+            totalCost: savedPurchase.totalCost,
+            status: savedPurchase.status,
+            receivedAt: savedPurchase.receivedAt,
+          },
+        });
+
+        setSuccessMessage(
+          `${savedPurchase.orderNumber} received, stock updated and Goods Received Note printed successfully.`
+        );
+      } catch (printError) {
+        setSuccessMessage(
+          `${savedPurchase.orderNumber} received and stock updated successfully, but Goods Received Note printing failed: ${getErrorMessage(printError)}`
+        );
+      }
     } catch (err) {
       setFormError(getErrorMessage(err));
+    }
+  };
+
+  const handlePrintPurchase = async (purchase) => {
+    setPrintingPurchaseId(purchase._id);
+    setFormError("");
+    setSuccessMessage("");
+
+    try {
+      await printReceipt({
+        type: "purchase",
+        pharmacy: receiptPharmacy,
+        purchase: {
+          orderNumber: purchase.orderNumber,
+          createdAt: purchase.createdAt,
+          supplier: purchase.supplier,
+          medicineName: purchase.medicineName,
+          quantity: purchase.quantity,
+          unitCost: purchase.unitCost,
+          totalCost: purchase.totalCost,
+          status: purchase.status,
+          receivedAt: purchase.receivedAt,
+        },
+      });
+
+      setSuccessMessage(
+        `${purchase.status === "Received" ? "Goods Received Note" : "Purchase Order"} ${purchase.orderNumber} sent to printer.`
+      );
+    } catch (err) {
+      setFormError(`Printing failed: ${getErrorMessage(err)}`);
+    } finally {
+      setPrintingPurchaseId("");
     }
   };
 
@@ -412,19 +519,32 @@ function PurchasesPage() {
                   </td>
 
                   <td>
-                    {purchase.status === "Pending" ? (
+                    <div className="purchase-form-actions">
                       <button
                         type="button"
                         className="btn small secondary"
-                        onClick={() => handleReceive(purchase)}
-                        disabled={receiving}
+                        onClick={() => handlePrintPurchase(purchase)}
+                        disabled={printingPurchaseId === purchase._id}
+                        title={purchase.status === "Received" ? "Print goods received note" : "Print purchase order"}
                       >
-                        <Check size={14} />
-                        Mark received
+                        <Printer size={14} />
+                        {printingPurchaseId === purchase._id ? "Printing..." : "Print"}
                       </button>
-                    ) : (
-                      <span className="muted">Received {formatDate(purchase.receivedAt)}</span>
-                    )}
+
+                      {purchase.status === "Pending" ? (
+                        <button
+                          type="button"
+                          className="btn small secondary"
+                          onClick={() => handleReceive(purchase)}
+                          disabled={receiving}
+                        >
+                          <Check size={14} />
+                          Mark received
+                        </button>
+                      ) : (
+                        <span className="muted">Received {formatDate(purchase.receivedAt)}</span>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))
