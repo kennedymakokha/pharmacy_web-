@@ -42,6 +42,7 @@ import PrescriptionsPage from "./pages/Prescriptions/Prescriptions";
 import ReportsPage from "./pages/Reports/Reports";
 import UsersPage from "./pages/Users/Users";
 import SettingsPage from "./pages/Settings/Settings";
+import ConfigurationsPage from "./pages/Configurations/Configurations";
 import RolesPage from "./pages/Roles/Roles";
 import PlatformAdminLayout from "./layouts/PlatformAdminLayout";
 // Platform pages
@@ -417,6 +418,15 @@ function PharmacyApp() {
               )}
             />
 
+            {/* CONFIGURATIONS */}
+            <Route
+              path="/configurations"
+              element={protectPage(
+                "configurations",
+                <ConfigurationsPage notify={notify} />,
+              )}
+            />
+
             {/* PLATFORM ROUTE IS NOT AVAILABLE TO TENANTS */}
             <Route
               path="/pharmacies/*"
@@ -485,6 +495,7 @@ function pageSubtitle(page) {
         "Create staff roles and control access to pharmacy system pages.",
 
       Settings: "Configure pharmacy information and system preferences.",
+      Configurations: "Manage printer connections, setup and downloads.",
 
       Pharmacies: "Register and manage pharmacies across the platform.",
     }[page] || ""

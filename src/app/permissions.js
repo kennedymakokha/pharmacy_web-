@@ -52,6 +52,10 @@ export const PAGE_PERMISSIONS = {
     label: "Settings",
     path: "/settings",
   },
+  configurations: {
+    label: "Configurations",
+    path: "/configurations",
+  },
 };
 
 // --------------------------------------------------
@@ -75,7 +79,7 @@ export function isAdmin(user) {
 // ADMIN-ONLY PAGES
 // --------------------------------------------------
 
-const ADMIN_ONLY_PAGES = ["users", "roles"];
+const ADMIN_ONLY_PAGES = ["users", "roles", "configurations"];
 
 // --------------------------------------------------
 // DEFAULT ROLE PERMISSIONS

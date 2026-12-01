@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   X,
   ShieldCheck,
+  Printer,
 } from "lucide-react";
 
 import {
@@ -40,6 +41,7 @@ const icons = {
   users: UserRound,
   roles: ShieldCheck,
   settings: HeartPulse,
+  configurations: Printer,
 };
 
 export default function Sidebar({
