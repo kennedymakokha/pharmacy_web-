@@ -337,12 +337,11 @@ const refreshPrinter = useCallback(async () => {
               <strong>Windows installer</strong>
               <p className="muted">Windows 10/11 · 64-bit · Setup executable</p>
               <a
-                className="btn primary installer-download"
-                href="/downloads/Pharmacy-Printer-Agent-Setup-1.0.0.exe"
-                download
-              >
-                <Download size={16} /> Download for Windows
-              </a>
+  className="btn primary installer-download"
+  href="https://github.com/kennedymakokha/pharmacy_web-/releases/download/v1.0.0/Pharmacy-Printer-Agent-Setup-1.0.0.exe"
+>
+  <Download size={16} /> Download for Windows
+</a>
             </div>
           </article>
 
@@ -351,13 +350,12 @@ const refreshPrinter = useCallback(async () => {
             <div className="installer-card-content">
               <strong>Linux installer</strong>
               <p className="muted">Debian / Ubuntu · 64-bit · DEB package</p>
-              <a
-                className="btn primary installer-download"
-                href="/downloads/pharmacy-printer-agent_1.0.5_amd64.deb"
-                download
-              >
-                <Download size={16} /> Download for Linux
-              </a>
+             <a
+  className="btn primary installer-download"
+  href="https://github.com/kennedymakokha/pharmacy_web-/releases/download/v1.0.0/pharmacy-printer-agent_1.0.5_amd64.deb"
+>
+  <Download size={16} /> Download for Linux
+</a>
             </div>
           </article>
 
@@ -366,13 +364,12 @@ const refreshPrinter = useCallback(async () => {
             <div className="installer-card-content">
               <strong>macOS installer</strong>
               <p className="muted">macOS · Apple Silicon (M1/M2/M3/M4) · DMG image</p>
-              <a
-                className="btn primary installer-download"
-                href="/downloads/pharmacy-printer-agent-1.0.0-arm64.dmg"
-                download
-              >
-                <Download size={16} /> Download for macOS
-              </a>
+             <a
+  className="btn primary installer-download"
+  href="https://github.com/kennedymakokha/pharmacy_web-/releases/download/v1.0.0/pharmacy-printer-agent-1.0.0-arm64.dmg"
+>
+  <Download size={16} /> Download for macOS
+</a>
             </div>
           </article>
         </div>
