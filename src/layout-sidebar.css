@@ -376,3 +376,124 @@
 
 }
 
+/* =========================================
+   PHARMACY BRANDING
+========================================= */
+
+.brand-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: #fff;
+  border-radius: 10px;
+}
+
+.sidebar-logo {
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  object-fit: contain;
+}
+
+.sidebar-bottom-logo {
+  display: none;
+}
+
+.topbar-pharmacy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.topbar-pharmacy-logo,
+.topbar-pharmacy-placeholder {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.topbar-pharmacy-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pharmacy-primary, #16833a);
+  font-size: 27px;
+  font-weight: 700;
+  border: 1px solid #e5e7eb;
+}
+
+.topbar-pharmacy-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+
+.topbar-pharmacy-copy b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--pharmacy-secondary, #12366a);
+}
+
+.topbar-pharmacy-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #7b8494;
+}
+
+.nav-link.active {
+  background: var(--pharmacy-primary, #16833a);
+  color: #fff;
+}
+
+.sidebar-heart {
+  display: none;
+}
+
+.logout:hover {
+  color: var(--pharmacy-primary, #16833a);
+}
+
+@media (max-width: 600px) {
+  .topbar {
+    gap: 10px;
+    padding: 0 12px;
+  }
+
+  .topbar-pharmacy {
+    gap: 8px;
+    max-width: 55%;
+  }
+
+  .topbar-pharmacy-logo,
+  .topbar-pharmacy-placeholder {
+    width: 35px;
+    height: 35px;
+  }
+
+  .topbar-pharmacy-copy b {
+    font-size: 12px;
+  }
+
+  .topbar-pharmacy-copy small {
+    display: none;
+  }
+
+  .profile-copy {
+    display: none;
+  }
+}
+
+

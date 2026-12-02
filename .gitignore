@@ -1,0 +1,23 @@
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Vite cache
+.vite/
+
+# Printer agent installers (host separately)
+public/downloads/*.exe
+public/downloads/*.dmg
+public/downloads/*.deb
+
+# Environment files
+.env
+.env.local
+.env.production
+
+# Logs
+*.log

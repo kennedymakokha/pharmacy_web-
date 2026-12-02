@@ -25,6 +25,9 @@ function SettingsPage({ notify }) {
 
   const pharmacy = data?.data;
 
+  const [logoFile, setLogoFile] = useState(null);
+  const [logoPreview, setLogoPreview] = useState("");
+
   const [form, setForm] = useState({
     name: "",
     phone_number: "",
@@ -46,6 +49,19 @@ function SettingsPage({ notify }) {
       pending_order_alerts: true,
     },
   });
+
+  // Create and clean up a temporary preview URL for the selected logo.
+  useEffect(() => {
+    if (!logoFile) {
+      setLogoPreview("");
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(logoFile);
+    setLogoPreview(previewUrl);
+
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [logoFile]);
 
   // ---------------------------------------------
   // PHARMACY DATA
@@ -115,11 +131,49 @@ function SettingsPage({ notify }) {
     }));
   };
 
+  const handleLogoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      notify?.("Choose a JPEG, PNG or WebP image.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      notify?.("The pharmacy logo must not exceed 5 MB.");
+      e.target.value = "";
+      return;
+    }
+
+    setLogoFile(file);
+  };
+
+  const handleRemoveLogo = () => {
+    setLogoFile(null);
+    setForm((prev) => ({
+      ...prev,
+      logo: "",
+    }));
+  };
+
   const handleSave = async (e) => {
     e.preventDefault();
 
     try {
-      await updatePharmacy(form).unwrap();
+      const formData = new FormData();
+
+      formData.append("payload", JSON.stringify(form));
+
+      if (logoFile) {
+        formData.append("logo", logoFile);
+      }
+
+      await updatePharmacy(formData).unwrap();
+      setLogoFile(null);
       notify?.("Pharmacy settings saved successfully");
     } catch (error) {
       notify?.(error?.data?.message || "Failed to save pharmacy settings");
@@ -209,15 +263,46 @@ function SettingsPage({ notify }) {
             />
           </label>
 
-          <label>
-            Pharmacy logo URL
-            <input
-              name="logo"
-              value={form.logo}
-              onChange={handleChange}
-              placeholder="https://example.com/logo.png"
-            />
-          </label>
+          <div className="logo-upload-field">
+            <span className="logo-upload-label">Pharmacy logo</span>
+
+            <div className="logo-upload-content">
+              <div className="logo-upload-preview">
+                {(logoPreview || form.logo) ? (
+                  <img
+                    src={logoPreview || form.logo}
+                    alt="Pharmacy logo preview"
+                  />
+                ) : (
+                  <span>No logo selected</span>
+                )}
+              </div>
+
+              <div className="logo-upload-actions">
+                <label className="logo-upload-button">
+                  Choose logo
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleLogoChange}
+                  />
+                </label>
+
+                {(form.logo || logoFile) && (
+                  <button
+                    type="button"
+                    className="logo-remove-button"
+                    onClick={handleRemoveLogo}
+                  >
+                    Remove logo
+                  </button>
+                )}
+
+                <small>JPEG, PNG or WebP. Maximum size: 5 MB.</small>
+                {logoFile && <small>Selected: {logoFile.name}</small>}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -276,9 +361,9 @@ function SettingsPage({ notify }) {
                 backgroundColor: form.branding.primaryColor,
               }}
             >
-              {form.logo && (
+              {(logoPreview || form.logo) && (
                 <img
-                  src={form.logo}
+                  src={logoPreview || form.logo}
                   alt="Pharmacy logo"
                   className="branding-logo"
                 />

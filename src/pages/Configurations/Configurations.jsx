@@ -332,7 +332,7 @@ const refreshPrinter = useCallback(async () => {
 
         <div className="installer-grid">
           <article className="installer-card">
-            <div className="installer-icon windows"><Download size={22} /></div>
+            <div className="installer-icon windows" aria-label="Windows"><span className="windows-logo"><i></i><i></i><i></i><i></i></span></div>
             <div className="installer-card-content">
               <strong>Windows installer</strong>
               <p className="muted">Windows 10/11 · 64-bit · Setup executable</p>
@@ -347,7 +347,7 @@ const refreshPrinter = useCallback(async () => {
           </article>
 
           <article className="installer-card">
-            <div className="installer-icon linux"><Download size={22} /></div>
+            <div className="installer-icon linux" aria-label="Linux"><span className="linux-logo">🐧</span></div>
             <div className="installer-card-content">
               <strong>Linux installer</strong>
               <p className="muted">Debian / Ubuntu · 64-bit · DEB package</p>
@@ -357,6 +357,21 @@ const refreshPrinter = useCallback(async () => {
                 download
               >
                 <Download size={16} /> Download for Linux
+              </a>
+            </div>
+          </article>
+
+          <article className="installer-card">
+            <div className="installer-icon mac" aria-label="macOS"><span className="mac-logo">●</span></div>
+            <div className="installer-card-content">
+              <strong>macOS installer</strong>
+              <p className="muted">macOS · Apple Silicon (M1/M2/M3/M4) · DMG image</p>
+              <a
+                className="btn primary installer-download"
+                href="/downloads/pharmacy-printer-agent-1.0.0-arm64.dmg"
+                download
+              >
+                <Download size={16} /> Download for macOS
               </a>
             </div>
           </article>

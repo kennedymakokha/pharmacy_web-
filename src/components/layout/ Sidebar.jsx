@@ -165,38 +165,26 @@ export default function Sidebar({
           )}
         </nav>
 
-        {/* SIDEBAR BOTTOM */}
-        <div className="sidebar-bottom">
-          {!collapsed && (
-            <>
-              <div className="health-note">
-                {tagline}
-              </div>
+     
+{/* SIDEBAR BOTTOM */}
+<div className="sidebar-bottom">
+  {!collapsed && (
+    <div className="health-note">
+      {tagline}
+    </div>
+  )}
 
-              <div className="sidebar-heart">
-                {logo ? (
-                  <img
-                    src={logo}
-                    alt={pharmacyName}
-                    className="sidebar-bottom-logo"
-                  />
-                ) : (
-                  <HeartPulse size={32} />
-                )}
-              </div>
-            </>
-          )}
+  <button
+    type="button"
+    className="logout"
+    onClick={onLogout}
+    title="Log out"
+  >
+    <LogOut size={17} />
+    {!collapsed && <span>Log out</span>}
+  </button>
+</div>
 
-          <button
-            type="button"
-            className="logout"
-            onClick={onLogout}
-            title="Log out"
-          >
-            <LogOut size={17} />
-            {!collapsed && <span>Log out</span>}
-          </button>
-        </div>
       </aside>
     </>
   );

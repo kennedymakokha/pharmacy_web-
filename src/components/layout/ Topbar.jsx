@@ -1,6 +1,5 @@
 
 import React from "react";
-
 import {
   Bell,
   ChevronDown,
@@ -14,6 +13,8 @@ export default function Topbar({
   onMenuClick,
   onNotificationsClick,
 }) {
+  const pharmacyName = pharmacy?.name || "Pharmacy Management";
+
   return (
     <header className="topbar">
       <button
@@ -22,22 +23,29 @@ export default function Topbar({
         onClick={onMenuClick}
         aria-label="Open navigation"
       >
-        <Menu />
+        <Menu size={21} />
       </button>
 
       <div className="topbar-pharmacy">
-        {pharmacy?.logo && (
+        {pharmacy?.logo ? (
           <img
             src={pharmacy.logo}
-            alt={pharmacy.name}
+            alt={`${pharmacyName} logo`}
             className="topbar-pharmacy-logo"
           />
+        ) : (
+          <div className="topbar-pharmacy-placeholder">
+            <span>+</span>
+          </div>
         )}
 
-        {/* <div>
-          <b>{pharmacy?.name || "Pharmacy Management"}</b>
-          <small>{pharmacy?.branding?.tagline || ""}</small>
-        </div> */}
+        <div className="topbar-pharmacy-copy">
+          <b>{pharmacyName}</b>
+          <small>
+            {pharmacy?.branding?.tagline ||
+              "Pharmacy Management System"}
+          </small>
+        </div>
       </div>
 
       <div className="top-spacer" />
@@ -57,7 +65,7 @@ export default function Topbar({
           <UserRound size={20} />
         </div>
 
-        <div>
+        <div className="profile-copy">
           <b>{currentUser?.name || "Pharmacy User"}</b>
           <small>{currentUser?.role || "Staff"}</small>
         </div>

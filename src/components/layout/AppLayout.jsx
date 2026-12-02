@@ -20,7 +20,7 @@ export default function AppLayout({
   const { data, isLoading } = useGetMyPharmacyQuery();
 
   const pharmacy = data?.data;
-  console.log(pharmacy);
+  
 
   const primaryColor =
     pharmacy?.branding?.primaryColor || "#16833a";

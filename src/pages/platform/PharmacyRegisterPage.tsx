@@ -1,4 +1,4 @@
-import React, { useState, type FormEvent } from "react";
+import React, { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -13,6 +13,8 @@ import {
   Save,
   LoaderCircle,
   ShieldCheck,
+  ImagePlus,
+  X,
 } from "lucide-react";
 
 import { useRegisterPharmacyMutation } from "../../app/services/pharmacyApi";
@@ -76,6 +78,50 @@ const PharmacyRegisterPage = () => {
 
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState("");
+  const logoInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!logoFile) {
+      setLogoPreview("");
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(logoFile);
+    setLogoPreview(objectUrl);
+
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [logoFile]);
+
+  const handleLogoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      setErrorMessage("Choose a JPEG, PNG or WebP image.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMessage("The pharmacy logo must be 5 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+
+    setErrorMessage("");
+    setLogoFile(file);
+  };
+
+  const handleRemoveLogo = () => {
+    setLogoFile(null);
+    if (logoInputRef.current) {
+      logoInputRef.current.value = "";
+    }
+  };
 
   const updatePharmacy = (field: keyof PharmacyFormState, value: string) => {
     setPharmacy((current) => ({
@@ -138,7 +184,14 @@ const PharmacyRegisterPage = () => {
         },
       };
 
-      await registerPharmacy(payload).unwrap();
+      const formData = new FormData();
+      formData.append("payload", JSON.stringify(payload));
+
+      if (logoFile) {
+        formData.append("logo", logoFile);
+      }
+
+      await registerPharmacy(formData).unwrap();
 
       setSuccessMessage(
         "Pharmacy registered successfully. Redirecting to pharmacies...",
@@ -375,6 +428,50 @@ const PharmacyRegisterPage = () => {
                   <h2>Pharmacy branding</h2>
                   <p>Choose the default colours for the pharmacy workspace.</p>
                 </div>
+              </div>
+
+              <div className="register-field full register-logo-field">
+                <label>Pharmacy logo</label>
+
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleLogoChange}
+                  hidden
+                />
+
+                {logoPreview ? (
+                  <div className="register-logo-preview">
+                    <img src={logoPreview} alt="Pharmacy logo preview" />
+
+                    <div className="register-logo-preview-info">
+                      <strong>{logoFile?.name}</strong>
+                      <span>Logo preview</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="register-logo-remove"
+                      onClick={handleRemoveLogo}
+                      aria-label="Remove pharmacy logo"
+                    >
+                      <X size={17} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="register-logo-pick"
+                    onClick={() => logoInputRef.current?.click()}
+                  >
+                    <ImagePlus size={23} />
+                    <span>
+                      <strong>Upload pharmacy logo</strong>
+                      <small>PNG, JPG or WebP · Maximum 5 MB</small>
+                    </span>
+                  </button>
+                )}
               </div>
 
               <div className="register-fields-grid">

@@ -165,7 +165,7 @@ export const pharmacyApi = api.injectEndpoints({
 
     updateMyPharmacy: builder.mutation<
       PharmacyResponse,
-      UpdatePharmacyPayload
+      FormData
     >({
       query: (body) => ({
         url: "/pharmacies/my-pharmacy",
@@ -223,7 +223,7 @@ export const pharmacyApi = api.injectEndpoints({
 
     registerPharmacy: builder.mutation<
       PharmacyRegistrationResponse,
-      PharmacyRegistrationPayload
+      FormData
     >({
       query: (body) => ({
         url: "/pharmacies/register",

@@ -175,6 +175,196 @@
   margin: 0;
 }
 
+/* Printer connection type */
+.printer-connection-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.printer-connection-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 82px;
+  padding: 17px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 13px;
+  background: var(--card-background, #fff);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.printer-connection-option:hover {
+  border-color: #86b99a;
+  background: rgba(22, 131, 58, 0.025);
+  transform: translateY(-1px);
+}
+
+.printer-connection-option:focus-visible {
+  outline: 3px solid rgba(22, 131, 58, 0.2);
+  outline-offset: 2px;
+}
+
+.printer-connection-option > svg {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  padding: 11px;
+  border-radius: 11px;
+  background: var(--secondary-background, #f3f4f6);
+  color: var(--muted-color, #64748b);
+}
+
+.printer-connection-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.printer-connection-option strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.printer-connection-option small {
+  color: var(--muted-color, #777);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.printer-connection-option.active {
+  border-color: #16833a;
+  background: rgba(22, 131, 58, 0.055);
+  box-shadow: 0 0 0 2px rgba(22, 131, 58, 0.08);
+}
+
+.printer-connection-option.active > svg {
+  background: rgba(22, 131, 58, 0.12);
+  color: #16833a;
+}
+
+.printer-connection-option.active strong {
+  color: #16833a;
+}
+
+/* Bluetooth configuration panel */
+.bluetooth-printer-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px 16px;
+  margin-top: 4px;
+  padding: 20px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 14px;
+  background: var(--card-background, #fff);
+}
+
+.bluetooth-discovery-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+}
+
+.bluetooth-discovery-heading strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.bluetooth-discovery-heading p {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.bluetooth-discovery-heading .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bluetooth-printer-settings > label,
+.bluetooth-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-color, inherit);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bluetooth-printer-settings > label:first-of-type {
+  grid-column: 1 / -1;
+}
+
+.bluetooth-printer-settings input,
+.bluetooth-printer-settings select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 8px;
+  background: var(--input-background, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.bluetooth-printer-settings input:focus,
+.bluetooth-printer-settings select:focus {
+  border-color: #16833a;
+  box-shadow: 0 0 0 3px rgba(22, 131, 58, 0.1);
+}
+
+.bluetooth-printer-settings input::placeholder {
+  color: var(--muted-color, #9ca3af);
+  opacity: 0.8;
+}
+
+.bluetooth-fields {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.bluetooth-printer-settings .printer-help {
+  grid-column: 1 / -1;
+  padding: 11px 13px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: var(--secondary-background, #f8fafc);
+  line-height: 1.6;
+}
+
+.printer-permission-ok {
+  color: #16833a;
+}
+
+.printer-permission-error {
+  color: #dc2626;
+}
+
+/* Responsive printer settings */
 @media (max-width: 600px) {
   .printer-settings-heading {
     flex-direction: column;
@@ -195,90 +385,31 @@
   .printer-actions button {
     width: 100%;
   }
-  .printer-connection-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 10px;
-}
 
-.printer-connection-option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--border-color, #e5e7eb);
-  border-radius: 10px;
-  background: var(--card-bg, #fff);
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.printer-connection-option.active {
-  border-color: var(--primary-color, #16833a);
-  background: rgba(22, 131, 58, 0.06);
-}
-
-.printer-connection-option span {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.printer-connection-option small {
-  color: #777;
-  font-size: 12px;
-}
-
-.bluetooth-printer-settings {
-  display: grid;
-  gap: 13px;
-  margin-top: 16px;
-}
-
-.bluetooth-printer-settings label {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.bluetooth-discovery-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.bluetooth-discovery-heading p {
-  margin: 5px 0 0;
-}
-
-.bluetooth-fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.printer-permission-ok {
-  color: #16833a;
-}
-
-.printer-permission-error {
-  color: #dc2626;
-}
-
-@media (max-width: 600px) {
   .printer-connection-options,
-  .bluetooth-fields {
+  .bluetooth-fields,
+  .bluetooth-printer-settings {
     grid-template-columns: 1fr;
+  }
+
+  .printer-connection-option {
+    min-height: 74px;
   }
 
   .bluetooth-discovery-heading {
     align-items: flex-start;
     flex-direction: column;
   }
-}
+
+  .bluetooth-discovery-heading .btn {
+    width: 100%;
+  }
+
+  .bluetooth-printer-settings > label:first-of-type,
+  .bluetooth-fields,
+  .bluetooth-printer-settings .printer-help {
+    grid-column: 1;
+  }
 }
 
 /* Secure printer pairing */
@@ -481,4 +612,116 @@
 
 .printer-pairing-help code {
   overflow-wrap: anywhere;
+}
+
+
+/* Printer Agent installer cards */
+.installer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+}
+
+.installer-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 12px;
+  background: var(--card-background, #fff);
+}
+
+.installer-icon {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+}
+
+.installer-icon.windows {
+  background: #eaf4ff;
+  color: #0078d4;
+}
+
+.windows-logo {
+  display: grid;
+  grid-template-columns: repeat(2, 9px);
+  gap: 3px;
+  transform: skewY(-8deg);
+}
+
+.windows-logo i {
+  display: block;
+  width: 9px;
+  height: 9px;
+  background: #0078d4;
+}
+
+.installer-icon.linux {
+  background: #fff7e6;
+}
+
+.linux-logo {
+  font-size: 29px;
+  line-height: 1;
+}
+
+.installer-icon.mac {
+  background: #f1f1f1;
+  color: #222;
+}
+
+.mac-logo {
+  font-family: Arial, sans-serif;
+  font-size: 35px;
+  line-height: 1;
+}
+
+.installer-card-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.installer-card-content strong {
+  font-size: 14px;
+}
+
+.installer-card-content p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.installer-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 5px;
+  white-space: nowrap;
+}
+
+.installer-note {
+  margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .installer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .installer-grid {
+    grid-template-columns: 1fr;
+  }
 }
