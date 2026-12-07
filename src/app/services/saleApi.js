@@ -35,6 +35,7 @@ export const saleApi = api.injectEndpoints({
       invalidatesTags: [
         { type: "Sale", id: "LIST" },
         { type: "Medicine", id: "LIST" },
+        { type: "Customer", id: "LIST" },
       ],
     }),
 

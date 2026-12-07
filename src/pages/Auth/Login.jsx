@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   LockKeyhole,
@@ -12,7 +11,7 @@ import {
 } from "lucide-react";
 
 import { useLoginMutation } from "../../app/services/authApi";
-import { setCredentials } from "../../app/features/auth/authSlice";
+import { setCredentials, setOfflineCredentials } from "../../app/features/auth/authSlice";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
@@ -22,6 +21,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState("");
+  const [offlineLoading, setOfflineLoading] = useState(false);
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -40,7 +40,7 @@ export default function Login() {
 
       if (!response?.token) {
         throw new Error(
-          "Login response did not contain an authentication token."
+          "Login response did not contain an authentication token.",
         );
       }
 
@@ -57,13 +57,54 @@ export default function Login() {
       // Persist session according to Remember me.
       const storage = rememberMe ? localStorage : sessionStorage;
 
-      storage.setItem(
-        "pharmacy_auth",
-        JSON.stringify(credentials)
-      );
+      storage.setItem("pharmacy_auth", JSON.stringify(credentials));
 
       // Update Redux authentication state.
       dispatch(setCredentials(credentials));
+
+      // Save a secure seven-day offline session on Electron devices.
+      if (
+        window.desktop?.isElectron &&
+        String(
+          typeof response.user?.role === "string"
+            ? response.user.role
+            : response.user?.role?.name || response.user?.role?.slug || "",
+        ).toLowerCase() !== "platform_admin"
+      ) {
+        try {
+          const pharmacy =
+            response.user?.pharmacy ||
+            response.user?.pharmacyId ||
+            null;
+
+          const branch =
+            response.user?.branch ||
+            response.user?.branchId ||
+            null;
+
+          if (!pharmacy) {
+            throw new Error("Your account has no pharmacy assigned.");
+          }
+
+          const lastOnlineLoginAt = new Date().toISOString();
+          const offlineExpiresAt = new Date(
+            Date.now() + 7 * 24 * 60 * 60 * 1000,
+          ).toISOString();
+
+          await window.desktop.offlineSession.save({
+            user: response.user,
+            pharmacy,
+            branch,
+            lastOnlineLoginAt,
+            offlineExpiresAt,
+          });
+        } catch (offlineError) {
+          console.warn("Secure offline session could not be saved:", offlineError);
+          setError(
+            "You are signed in, but offline access could not be enabled on this device.",
+          );
+        }
+      }
 
       navigate("/dashboard", { replace: true });
     } catch (err) {
@@ -75,6 +116,33 @@ export default function Login() {
             "Unable to login. Please check your credentials.";
 
       setError(message);
+    }
+  };
+
+  const handleOfflineLogin = async () => {
+    if (!window.desktop?.isElectron || offlineLoading) return;
+
+    setError("");
+    setOfflineLoading(true);
+
+    try {
+      const session = await window.desktop.offlineSession.get();
+
+      if (!session?.user || !session?.pharmacy) {
+        throw new Error(
+          "No valid offline session was found. Connect to the internet and sign in first.",
+        );
+      }
+
+      dispatch(setOfflineCredentials(session));
+      navigate("/dashboard", { replace: true });
+    } catch (offlineError) {
+      setError(
+        offlineError?.message ||
+          "Unable to restore your offline session. Please sign in online.",
+      );
+    } finally {
+      setOfflineLoading(false);
     }
   };
 
@@ -91,9 +159,7 @@ export default function Login() {
           </div>
 
           <div className="login-brand-message">
-            <span className="login-eyebrow">
-              PHARMACY MANAGEMENT SYSTEM
-            </span>
+            <span className="login-eyebrow">PHARMACY MANAGEMENT SYSTEM</span>
 
             <h1>
               Smarter pharmacy
@@ -108,7 +174,9 @@ export default function Login() {
 
             <div className="login-feature-list">
               <div>
-                <span><Activity size={18} /></span>
+                <span>
+                  <Activity size={18} />
+                </span>
                 <p>
                   <strong>Real-time inventory</strong>
                   <small>Stay updated on your stock levels.</small>
@@ -116,7 +184,9 @@ export default function Login() {
               </div>
 
               <div>
-                <span><ShieldCheck size={18} /></span>
+                <span>
+                  <ShieldCheck size={18} />
+                </span>
                 <p>
                   <strong>Secure management</strong>
                   <small>Your pharmacy data stays protected.</small>
@@ -159,9 +229,7 @@ export default function Login() {
           <form onSubmit={handleLogin} className="login-form">
             {/* Username */}
             <div className="login-field">
-              <label htmlFor="login-username">
-                Username
-              </label>
+              <label htmlFor="login-username">Username</label>
 
               <div className="login-input-wrapper">
                 <UserRound size={18} />
@@ -183,9 +251,7 @@ export default function Login() {
 
             {/* Password */}
             <div className="login-field">
-              <label htmlFor="login-password">
-                Password
-              </label>
+              <label htmlFor="login-password">Password</label>
 
               <div className="login-input-wrapper">
                 <LockKeyhole size={18} />
@@ -205,15 +271,9 @@ export default function Login() {
                   type="button"
                   className="login-password-toggle"
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label={
-                    showPassword ? "Hide password" : "Show password"
-                  }
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
-                  {showPassword ? (
-                    <EyeOff size={18} />
-                  ) : (
-                    <Eye size={18} />
-                  )}
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
             </div>
@@ -234,7 +294,7 @@ export default function Login() {
                 className="login-forgot"
                 onClick={() =>
                   setError(
-                    "Please contact your administrator to reset your password."
+                    "Please contact your administrator to reset your password.",
                   )
                 }
               >
@@ -243,26 +303,33 @@ export default function Login() {
             </div>
 
             {/* Submit */}
-            <button
-              type="submit"
-              className="login-submit"
-              disabled={isLoading}
-            >
+            <button type="submit" className="login-submit" disabled={isLoading}>
               <span>{isLoading ? "Signing in..." : "Sign in"}</span>
               {!isLoading && <ArrowRight size={19} />}
             </button>
           </form>
 
+          {window.desktop?.isElectron && (
+            <button
+              type="button"
+              className="login-submit"
+              onClick={handleOfflineLogin}
+              disabled={offlineLoading || isLoading}
+              style={{ marginTop: "12px" }}
+            >
+              <span>
+                {offlineLoading ? "Checking offline session..." : "Continue offline"}
+              </span>
+              {!offlineLoading && <ArrowRight size={19} />}
+            </button>
+          )}
+
           <div className="login-security-note">
             <ShieldCheck size={16} />
-            <span>
-              Secure access to your pharmacy management system
-            </span>
+            <span>Secure access to your pharmacy management system</span>
           </div>
 
-          <div className="login-copyright">
-            Powered by PharmaCare
-          </div>
+          <div className="login-copyright">Powered by PharmaCare</div>
         </div>
       </div>
     </div>

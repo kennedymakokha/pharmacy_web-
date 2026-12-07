@@ -1,5 +1,6 @@
 
 import React, { useState } from "react";
+import { useSelector } from "react-redux";
 import {
   Plus,
   Search,
@@ -22,6 +23,8 @@ import {
 } from "../../app/services/supplierApi";
 
 function SuppliersPage() {
+  const auth = useSelector((state) => state.auth);
+  const isOffline = Boolean(auth?.offline);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
@@ -167,10 +170,12 @@ function SuppliersPage() {
           </small>
         </div>
 
-        <button className="btn primary" onClick={openAddModal}>
-          <Plus size={17} />
-          Add supplier
-        </button>
+        {!isOffline && (
+          <button className="btn primary" onClick={openAddModal}>
+            <Plus size={17} />
+            Add supplier
+          </button>
+        )}
       </div>
 
       {successMessage && (

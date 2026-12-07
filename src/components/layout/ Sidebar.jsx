@@ -51,6 +51,7 @@ export default function Sidebar({
   collapsed,
   onToggleCollapse,
   onLogout,
+  onSwitchUser,
   onNavigate,
   mobileOpen,
   onCloseMobile,
@@ -173,6 +174,16 @@ export default function Sidebar({
       {tagline}
     </div>
   )}
+
+  <button
+    type="button"
+    className="logout"
+    onClick={onSwitchUser}
+    title="Switch user"
+  >
+    <UserRound size={17} />
+    {!collapsed && <span>Switch user</span>}
+  </button>
 
   <button
     type="button"

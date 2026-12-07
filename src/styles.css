@@ -355,6 +355,14 @@ button {
   min-width: 0;
   box-shadow: 0 2px 8px #1c376008;
 }
+.panel101 {
+  background: white;
+  border: 1px solid #e1e8f5;
+  border-radius: 13px;
+  padding: 19px;
+  min-width: 0;
+  box-shadow: 0 2px 8px #1c376008;
+}
 
 .panel-head {
   display: flex;

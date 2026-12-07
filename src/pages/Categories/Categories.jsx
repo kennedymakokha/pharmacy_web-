@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import {
   Plus,
   Search,
@@ -35,6 +36,8 @@ function getErrorMessage(error) {
 }
 
 export default function CategoriesPage() {
+  const auth = useSelector((state) => state.auth);
+  const isOffline = Boolean(auth?.offline);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
@@ -211,14 +214,16 @@ export default function CategoriesPage() {
               <span>Refresh</span>
             </button>
 
-            <button
-              type="button"
-              className="btn primary category-header-btn"
-              onClick={openCreateModal}
-            >
-              <Plus size={17} />
-              <span>Add category</span>
-            </button>
+            {!isOffline && (
+              <button
+                type="button"
+                className="btn primary category-header-btn"
+                onClick={openCreateModal}
+              >
+                <Plus size={17} />
+                <span>Add category</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -303,7 +308,7 @@ export default function CategoriesPage() {
                 : "Create your first medicine category to get started."}
             </p>
 
-            {!search && (
+            {!search && !isOffline && (
               <button
                 type="button"
                 className="btn primary"

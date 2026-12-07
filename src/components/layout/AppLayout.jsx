@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 
 
 
@@ -10,6 +11,7 @@ import Topbar from "./ Topbar";
 export default function AppLayout({
   currentUser,
   onLogout,
+  onSwitchUser,
   onNotificationsClick,
   onNavigate,
   children,
@@ -17,9 +19,15 @@ export default function AppLayout({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const { data, isLoading } = useGetMyPharmacyQuery();
+  const auth = useSelector((state) => state.auth);
+  const isOffline = Boolean(auth?.offline);
 
-  const pharmacy = data?.data;
+  const { data, isLoading } = useGetMyPharmacyQuery(undefined, {
+    skip: isOffline,
+  });
+
+  const pharmacy = isOffline ? auth?.pharmacy : data?.data;
+  const pharmacyLoading = isOffline ? false : isLoading;
   
 
   const primaryColor =
@@ -73,12 +81,13 @@ export default function AppLayout({
       <Sidebar
         currentUser={currentUser}
         pharmacy={pharmacy}
-        pharmacyLoading={isLoading}
+        pharmacyLoading={pharmacyLoading}
         collapsed={collapsed}
         onToggleCollapse={() =>
           setCollapsed((value) => !value)
         }
         onLogout={onLogout}
+        onSwitchUser={onSwitchUser}
         mobileOpen={mobileOpen}
         onCloseMobile={closeMobile}
         onNavigate={() => {

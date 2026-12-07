@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import {
   BrowserRouter,
+  HashRouter,
   Routes,
   Route,
   Navigate,
@@ -19,9 +20,16 @@ import "./styles.css";
 import "./layout-sidebar.css";
 
 // Authentication
-import { logout, selectIsAuthenticated } from "./app/features/auth/authSlice";
+import { logout, selectIsAuthenticated, setOfflineCredentials } from "./app/features/auth/authSlice";
 
 import { api } from "./app/services/api";
+import { medicineApi } from "./app/services/medicineApi";
+import { categoryApi } from "./app/services/categoryApi";
+import { customerApi } from "./app/services/customerApi";
+import { saleApi } from "./app/services/saleApi";
+import { purchaseApi } from "./app/services/purchaseApi";
+import { supplierApi } from "./app/services/supplierApi";
+import { prescriptionApi } from "./app/services/prescriptionApi";
 
 // Shared permissions
 import { PAGE_PERMISSIONS, isAdmin, canAccessPage } from "./app/permissions";
@@ -86,10 +94,13 @@ function getFirstAccessiblePath(user) {
 // --------------------------------------------------
 
 function App() {
+  const isElectron = Boolean(window.desktop?.isElectron);
+  const Router = isElectron ? HashRouter : BrowserRouter;
+
   return (
-    <BrowserRouter>
+    <Router>
       <PharmacyApp />
-    </BrowserRouter>
+    </Router>
   );
 }
 
@@ -107,6 +118,7 @@ function PharmacyApp() {
   // ------------------------------------------------
 
   const isAuthenticated = useSelector(selectIsAuthenticated);
+  const auth = useSelector((state) => state.auth);
 
   const currentUser = useSelector((state) => state.auth?.user || null);
 
@@ -120,8 +132,191 @@ function PharmacyApp() {
   // ------------------------------------------------
 
   const [toast, setToast] = useState("");
+  const isElectron = Boolean(window.desktop?.isElectron);
+  const [authRestoring, setAuthRestoring] = useState(isElectron);
+  const [skipOfflineRestore, setSkipOfflineRestore] = useState(false);
+  const preloadTokenRef = useRef(null);
+  const salesSyncRef = useRef(false);
 
+  useEffect(() => {
+    let active = true;
+
+    const restoreOfflineSession = async () => {
+      if (!isElectron || isAuthenticated || skipOfflineRestore) {
+        setAuthRestoring(false);
+        return;
+      }
+
+      try {
+        const session = await window.desktop.offlineSession.get();
+
+        if (active && session) {
+          dispatch(setOfflineCredentials(session));
+        }
+      } catch (error) {
+        console.warn("Offline session restoration failed:", error);
+      } finally {
+        if (active) {
+          setAuthRestoring(false);
+        }
+      }
+    };
+
+    restoreOfflineSession();
+
+    return () => {
+      active = false;
+    };
+  }, [dispatch, isElectron, isAuthenticated, skipOfflineRestore]);
+  // AUTOMATIC OFFLINE DATA PRELOAD
   // ------------------------------------------------
+
+  useEffect(() => {
+    if (!isElectron || !isAuthenticated || auth?.offline || !auth?.token || platformAdmin) {
+      return;
+    }
+
+    const tokenKey = auth.token;
+    if (preloadTokenRef.current === tokenKey) return;
+    preloadTokenRef.current = tokenKey;
+
+    const preloadQueries = [
+      [medicineApi.endpoints.getMedicines, { page: 1, limit: 10, search: "" }],
+      [medicineApi.endpoints.getMedicines, { page: 1, limit: 1000, search: "", category: "" }],
+      [categoryApi.endpoints.getCategories, undefined],
+      [customerApi.endpoints.getCustomers, { page: 1, limit: 100, search: "" }],
+      [saleApi.endpoints.getSales, { page: 1, limit: 10 }],
+      [saleApi.endpoints.getSales, { page: 1, limit: 100 }],
+      [purchaseApi.endpoints.getPurchases, { page: 1, limit: 100, search: "", status: "" }],
+      [supplierApi.endpoints.getSuppliers, { page: 1, limit: 100, search: "" }],
+      [prescriptionApi.endpoints.getPrescriptions, { page: 1, limit: 100, search: "", status: "" }],
+    ];
+
+    Promise.allSettled(
+      preloadQueries.map(([endpoint, args]) =>
+        dispatch(endpoint.initiate(args, {
+          forceRefetch: true,
+          subscribe: false,
+        })).unwrap(),
+      ),
+    ).then((results) => {
+      const successful = results.filter((result) => result.status === "fulfilled").length;
+      const failed = results.length - successful;
+      console.info(`Offline data preload completed: ${successful}/${results.length} datasets refreshed.`);
+      if (failed > 0) console.warn(`${failed} offline datasets could not be refreshed.`);
+    });
+  }, [auth?.offline, auth?.token, dispatch, isAuthenticated, isElectron, platformAdmin]);
+
+  // OFFLINE SALES SYNCHRONIZATION
+  // ------------------------------------------------
+
+  useEffect(() => {
+    if (
+      !isElectron ||
+      !isAuthenticated ||
+      auth?.offline ||
+      !auth?.token ||
+      platformAdmin ||
+      !window.desktop?.salesOutbox
+    ) {
+      return;
+    }
+
+    let active = true;
+
+    const syncPendingSales = async () => {
+      if (
+        !active ||
+        salesSyncRef.current ||
+        !navigator.onLine
+      ) {
+        return;
+      }
+
+      salesSyncRef.current = true;
+
+      try {
+        const pendingSales =
+          await window.desktop.salesOutbox.listPending();
+
+        for (const entry of pendingSales) {
+          if (!active || !navigator.onLine) break;
+
+          try {
+            await window.desktop.salesOutbox.updateStatus(
+              entry.mutationId,
+              "syncing"
+            );
+
+            await dispatch(
+              saleApi.endpoints.createSale.initiate({
+                ...entry.payload,
+                clientMutationId: entry.mutationId,
+              })
+            ).unwrap();
+
+            await window.desktop.salesOutbox.updateStatus(
+              entry.mutationId,
+              "synced"
+            );
+
+            console.info(
+              `Offline sale ${entry.mutationId} synchronized.`
+            );
+          } catch (error) {
+            const message =
+              error?.data?.message ||
+              error?.error ||
+              error?.message ||
+              "Sale synchronization failed.";
+
+            await window.desktop.salesOutbox.updateStatus(
+              entry.mutationId,
+              "failed",
+              message
+            );
+
+            console.warn(
+              `Offline sale ${entry.mutationId} could not synchronize:`,
+              message
+            );
+
+            if (
+              error?.status === "FETCH_ERROR" ||
+              error?.status === "TIMEOUT_ERROR" ||
+              !navigator.onLine
+            ) {
+              break;
+            }
+          }
+        }
+      } catch (error) {
+        console.warn("Could not process the offline sales queue:", error);
+      } finally {
+        salesSyncRef.current = false;
+      }
+    };
+
+    const handleOnline = () => {
+      syncPendingSales();
+    };
+
+    syncPendingSales();
+    window.addEventListener("online", handleOnline);
+
+    return () => {
+      active = false;
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [
+    auth?.offline,
+    auth?.token,
+    dispatch,
+    isAuthenticated,
+    isElectron,
+    platformAdmin,
+  ]);
+
   // NOTIFICATIONS
   // ------------------------------------------------
 
@@ -137,7 +332,27 @@ function PharmacyApp() {
   // LOGOUT
   // ------------------------------------------------
 
-  function handleLogout() {
+  async function handleLogout() {
+    try {
+      if (isElectron) {
+        await window.desktop.offlineSession.clear();
+      }
+    } catch (error) {
+      console.warn("Could not clear encrypted offline session:", error);
+    }
+
+    localStorage.removeItem("pharmacy_auth");
+    sessionStorage.removeItem("pharmacy_auth");
+
+    dispatch(logout());
+    dispatch(api.util.resetApiState());
+
+    navigate("/login", { replace: true });
+  }
+
+  // Switch users without deleting the encrypted offline session.
+  function handleSwitchUser() {
+    setSkipOfflineRestore(true);
     localStorage.removeItem("pharmacy_auth");
     sessionStorage.removeItem("pharmacy_auth");
 
@@ -237,6 +452,14 @@ function PharmacyApp() {
   // AUTHENTICATION GUARDS
   // ------------------------------------------------
 
+  if (authRestoring) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        Checking secure pharmacy session...
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     if (isLoginPage) {
       return <Login />;
@@ -312,6 +535,7 @@ function PharmacyApp() {
       <AppLayout
         currentUser={currentUser}
         onLogout={handleLogout}
+        onSwitchUser={handleSwitchUser}
         onNotificationsClick={() => {
           if (canAccessPage(currentUser, "inventory")) {
             navigate("/inventory");

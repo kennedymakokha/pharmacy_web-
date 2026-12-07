@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import {
   Plus,
   Search,
@@ -45,6 +46,8 @@ const createEmptyMedicine = () => ({
 });
 
 function PrescriptionsPage() {
+  const auth = useSelector((state) => state.auth);
+  const isOffline = Boolean(auth?.offline);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showModal, setShowModal] = useState(false);
@@ -325,16 +328,18 @@ function PrescriptionsPage() {
           </p>
         </div>
 
-        <button
-          className="btn primary"
-          onClick={() => {
-            resetForm();
-            setShowModal(true);
-          }}
-        >
-          <Plus size={17} />
-          New prescription
-        </button>
+        {!isOffline && (
+          <button
+            className="btn primary"
+            onClick={() => {
+              resetForm();
+              setShowModal(true);
+            }}
+          >
+            <Plus size={17} />
+            New prescription
+          </button>
+        )}
       </div>
 
       {successMessage && (

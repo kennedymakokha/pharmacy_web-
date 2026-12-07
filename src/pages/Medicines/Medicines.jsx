@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useSelector } from "react-redux";
 import {
   Plus,
   Search,
@@ -36,6 +37,8 @@ const errorMessage = (error) =>
   error?.data?.message || error?.error || "Something went wrong.";
 
 export default function MedicinesPage() {
+  const auth = useSelector((state) => state.auth);
+  const isOffline = Boolean(auth?.offline);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
@@ -230,10 +233,12 @@ export default function MedicinesPage() {
           />
         </div>
 
-        <button className="btn primary" type="button" onClick={openAdd}>
-          <Plus size={17} />
-          Add medicine
-        </button>
+        {!isOffline && (
+          <button className="btn primary" type="button" onClick={openAdd}>
+            <Plus size={17} />
+            Add medicine
+          </button>
+        )}
 
         <button
           className="btn"

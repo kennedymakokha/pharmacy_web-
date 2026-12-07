@@ -21,3 +21,7 @@ public/downloads/*.deb
 
 # Logs
 *.log
+
+# Electron build artifacts
+release/
+dist-electron/

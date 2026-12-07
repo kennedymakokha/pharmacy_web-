@@ -1,5 +1,6 @@
 
 import React, { useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import {
   Users,
   Search,
@@ -29,6 +30,7 @@ const ROLES = [
   { value: "nurse", label: "Nurse" },
   { value: "receptionist", label: "Receptionist" },
   { value: "pharmacist", label: "Pharmacist" },
+  { value: "sales_representative", label: "Sales Representative" },
   { value: "patient", label: "Patient" },
   { value: "lab_tech", label: "Lab Technician" },
   { value: "finance", label: "Finance" },
@@ -75,6 +77,8 @@ const getErrorMessage = (error) =>
   "Something went wrong. Please try again.";
 
 function UsersPage() {
+  const auth = useSelector((state) => state.auth);
+  const isOffline = Boolean(auth?.offline);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
@@ -276,14 +280,16 @@ function UsersPage() {
             Staff accounts and roles
           </h3>
 
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={openCreateModal}
-          >
-            <Plus size={17} />
-            Add staff
-          </button>
+          {!isOffline && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={openCreateModal}
+            >
+              <Plus size={17} />
+              Add staff
+            </button>
+          )}
         </div>
 
         <div className="users-toolbar">
@@ -356,7 +362,7 @@ function UsersPage() {
                 : "Add your first staff account to get started."}
             </p>
 
-            {!search && !roleFilter && (
+            {!isOffline && !search && !roleFilter && (
               <button
                 type="button"
                 className="btn btn-primary"

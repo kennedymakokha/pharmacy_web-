@@ -86,6 +86,8 @@ const ADMIN_ONLY_PAGES = ["users", "roles", "configurations"];
 // --------------------------------------------------
 
 const DEFAULT_ROLE_PERMISSIONS = {
+  sales_representative: ["dashboard", "sales"],
+
   pharmacist: [
     "dashboard",
     "medicines",
@@ -130,16 +132,12 @@ const DEFAULT_ROLE_PERMISSIONS = {
 export function getUserPermissions(user) {
   if (!user) return [];
 
-  const directPermissions = Array.isArray(user.permissions)
-    ? user.permissions
-    : [];
+  if (Array.isArray(user.permissions)) {
+    return [...new Set(user.permissions)];
+  }
 
-  const rolePermissions = Array.isArray(user.role?.permissions)
-    ? user.role.permissions
-    : [];
-
-  if (directPermissions.length || rolePermissions.length) {
-    return [...new Set([...directPermissions, ...rolePermissions])];
+  if (Array.isArray(user.role?.permissions)) {
+    return [...new Set(user.role.permissions)];
   }
 
   return DEFAULT_ROLE_PERMISSIONS[getUserRole(user)] || [];
@@ -178,4 +176,13 @@ export function getFirstAccessiblePath(user) {
   );
 
   return page?.[1].path || "/forbidden";
+}
+
+
+export function canPerformAction(user, action) {
+  if (!user || !action) return false;
+  if (isAdmin(user)) return true;
+
+  const permissions = getUserPermissions(user);
+  return permissions.includes("*") || permissions.includes(action);
 }

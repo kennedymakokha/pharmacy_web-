@@ -1,5 +1,6 @@
 
 import React, { useMemo } from "react";
+import { useSelector } from "react-redux";
 import {
   Activity,
   AlertTriangle,
@@ -49,6 +50,8 @@ const formatDate = (date) => {
 };
 
 export default function Dashboard({ setPage, openAdd }) {
+  const auth = useSelector((state) => state.auth);
+  const isOffline = Boolean(auth?.offline);
   // ------------------------------------------------
   // MEDICINES
   // ------------------------------------------------
@@ -555,21 +558,25 @@ export default function Dashboard({ setPage, openAdd }) {
               New sale
             </button>
 
-            <button
-              type="button"
-              onClick={() => openAdd("medicine")}
-            >
-              <Plus />
-              Add medicine
-            </button>
+            {!isOffline && (
+              <button
+                type="button"
+                onClick={() => openAdd("medicine")}
+              >
+                <Plus />
+                Add medicine
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={() => setPage("Purchases")}
-            >
-              <Truck />
-              Create order
-            </button>
+            {!isOffline && (
+              <button
+                type="button"
+                onClick={() => setPage("Purchases")}
+              >
+                <Truck />
+                Create order
+              </button>
+            )}
 
             <button
               type="button"

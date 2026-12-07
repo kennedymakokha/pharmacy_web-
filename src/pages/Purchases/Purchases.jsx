@@ -1,5 +1,6 @@
 
 import React, { useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import {
   Plus,
   Check,
@@ -53,8 +54,12 @@ function PurchasesPage() {
   const [successMessage, setSuccessMessage] = useState("");
   const [printingPurchaseId, setPrintingPurchaseId] = useState("");
 
-  const { data: pharmacyResponse } = useGetMyPharmacyQuery();
-  const pharmacy = pharmacyResponse?.data;
+  const auth = useSelector((state) => state.auth);
+  const isOffline = Boolean(auth?.offline);
+  const { data: pharmacyResponse } = useGetMyPharmacyQuery(undefined, {
+    skip: isOffline,
+  });
+  const pharmacy = isOffline ? auth?.pharmacy : pharmacyResponse?.data;
 
   const receiptPharmacy = useMemo(() => ({
     name: pharmacy?.name || "PHARMACY",
@@ -284,18 +289,20 @@ function PurchasesPage() {
           Create supplier orders and record deliveries.
         </p>
 
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => {
-            setShowForm((current) => !current);
-            setFormError("");
-            setSuccessMessage("");
-          }}
-        >
-          {showForm ? <X size={17} /> : <Plus size={17} />}
-          {showForm ? "Close form" : "Create purchase order"}
-        </button>
+        {(!isOffline || showForm) && (
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              setShowForm((current) => !current);
+              setFormError("");
+              setSuccessMessage("");
+            }}
+          >
+            {showForm ? <X size={17} /> : <Plus size={17} />}
+            {showForm ? "Close form" : "Create purchase order"}
+          </button>
+        )}
       </div>
 
       {successMessage && (
@@ -309,7 +316,7 @@ function PurchasesPage() {
         <div className="purchase-message error">{formError}</div>
       )}
 
-      {showForm && (
+      {showForm && !isOffline && (
         <form className="purchase-form" onSubmit={handleCreatePurchase}>
           <div className="purchase-form-heading">
             <div>

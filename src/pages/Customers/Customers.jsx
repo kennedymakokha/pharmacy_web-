@@ -1,5 +1,6 @@
 
 import React, { useState } from "react";
+import { useSelector } from "react-redux";
 import {
   Plus,
   Search,
@@ -31,6 +32,8 @@ const getErrorMessage = (error) =>
   "Something went wrong. Please try again.";
 
 function CustomersPage() {
+  const auth = useSelector((state) => state.auth);
+  const isOffline = Boolean(auth?.offline);
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
@@ -160,14 +163,16 @@ function CustomersPage() {
           Maintain customer details and purchase history.
         </p>
 
-        <button
-          type="button"
-          className="btn primary"
-          onClick={openAddForm}
-        >
-          <Plus size={17} />
-          Add customer
-        </button>
+        {!isOffline && (
+          <button
+            type="button"
+            className="btn primary"
+            onClick={openAddForm}
+          >
+            <Plus size={17} />
+            Add customer
+          </button>
+        )}
       </div>
 
       {successMessage && (
@@ -323,6 +328,7 @@ function CustomersPage() {
               <th>Phone</th>
               <th>Email</th>
               <th>Visits</th>
+              <th>Loyalty Points</th>
               <th>Action</th>
             </tr>
           </thead>
@@ -330,13 +336,13 @@ function CustomersPage() {
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={5} className="empty-cell">
+                <td colSpan={6} className="empty-cell">
                   Loading customers...
                 </td>
               </tr>
             ) : customers.length === 0 ? (
               <tr>
-                <td colSpan={5} className="empty-cell">
+                <td colSpan={6} className="empty-cell">
                   <div className="customer-empty">
                     <Users size={24} />
                     <span>No customers found.</span>
@@ -359,6 +365,7 @@ function CustomersPage() {
 
                   <td>{customer.email || "—"}</td>
                   <td>{Number(customer.visits || 0)}</td>
+                  <td>{Number(customer.loyaltyPoints || 0)}</td>
 
                   <td>
                     <div className="customer-actions">

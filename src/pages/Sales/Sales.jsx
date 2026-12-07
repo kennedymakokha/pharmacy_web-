@@ -1,5 +1,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useSelector } from "react-redux";
 
 import {
   Pill,
@@ -29,6 +30,8 @@ import {
   useCreateSaleMutation,
   useInitiateMpesaPaymentMutation,
 } from "../../app/services/saleApi";
+
+import { canPerformAction } from "../../app/permissions";
 
 import "./salespage.css";
 
@@ -70,21 +73,40 @@ const normalizeKenyanPhone = (phone) => {
   return null;
 };
 
+const roundMoney = (value) =>
+  Math.round((Number(value || 0) + Number.EPSILON) * 100) / 100;
+
+const getFinalUnitPrice = (item) => {
+  const price = Number(item.price || 0);
+  const discountPercent = Number(item.discountPercent || 0);
+
+  return roundMoney(price * (1 - discountPercent / 100));
+};
+
+const getLineTotal = (item) =>
+  roundMoney(getFinalUnitPrice(item) * Number(item.qty || 0));
+
 const getReceiptItems = (items = []) => {
   return items.map((item) => {
     const medicine = item.medicine || item.product || {};
 
-    const quantity = Number(
-      item.quantity ?? item.qty ?? 0
-    );
+    const quantity = Number(item.quantity ?? item.qty ?? 0);
 
     const price = Number(
+      item.unitPrice ??
       item.price ??
       item.sellingPrice ??
-      item.unitPrice ??
       medicine.price ??
       0
     );
+
+    const finalUnitPrice = Number(
+      item.finalUnitPrice ??
+      item.discountedUnitPrice ??
+      price
+    );
+
+    const discountPercent = Number(item.discountPercent || 0);
 
     return {
       name:
@@ -92,14 +114,18 @@ const getReceiptItems = (items = []) => {
         item.medicineName ||
         medicine.name ||
         "Medicine",
-
       quantity,
       price,
-
+      finalUnitPrice,
+      discountPercent,
+      discountAmount: Number(
+        item.discountAmount ??
+        roundMoney((price - finalUnitPrice) * quantity)
+      ),
       total: Number(
-        item.total ??
         item.subtotal ??
-        quantity * price
+        item.total ??
+        roundMoney(finalUnitPrice * quantity)
       ),
     };
   });
@@ -119,7 +145,17 @@ const isPrintableSale = (sale) => {
 };
 
 export default function SalesPage() {
+  const auth = useSelector((state) => state.auth);
+  const isOffline = Boolean(auth?.offline);
+  const currentUser = auth?.user || null;
+
+  const canEditCartItems = canPerformAction(
+    currentUser,
+    "sales.adjust_item"
+  );
+
   const [cart, setCart] = useState([]);
+  const [cartInputDrafts, setCartInputDrafts] = useState({});
   const [search, setSearch] = useState("");
 
   const [paymentMethod, setPaymentMethod] = useState("cash");
@@ -140,6 +176,7 @@ export default function SalesPage() {
   const [printerChecking, setPrinterChecking] = useState(false);
   const [printerMessage, setPrinterMessage] = useState("");
   const [printingSaleId, setPrintingSaleId] = useState(null);
+  const [savingSale, setSavingSale] = useState(false);
 
   const customerSelectRef = useRef(null);
   const submittingRef = useRef(false);
@@ -151,9 +188,9 @@ export default function SalesPage() {
   const {
     data: pharmacyResponse,
     isLoading: pharmacyLoading,
-  } = useGetMyPharmacyQuery();
+  } = useGetMyPharmacyQuery(undefined, { skip: isOffline });
 
-  const pharmacy = pharmacyResponse?.data;
+  const pharmacy = isOffline ? auth?.pharmacy : pharmacyResponse?.data;
 
   const primaryColor =
     pharmacy?.branding?.primaryColor || "#16833a";
@@ -191,19 +228,28 @@ export default function SalesPage() {
   } = useGetCustomersQuery(
     {
       page: 1,
-      limit: 10,
-      search: customerSearch.trim(),
+      limit: isOffline ? 100 : 10,
+      search: isOffline ? "" : customerSearch.trim(),
     },
     {
       skip:
-        customerSearch.trim().length < 2 ||
+        (!isOffline && customerSearch.trim().length < 2) ||
         !!selectedCustomer,
     }
   );
 
-  const customers = Array.isArray(customerResponse?.data)
+  const cachedCustomers = Array.isArray(customerResponse?.data)
     ? customerResponse.data
     : [];
+
+  const normalizedCustomerSearch = customerSearch.trim().toLowerCase();
+  const customers = isOffline
+    ? cachedCustomers.filter((customer) =>
+        `${customer?.name || ""} ${getCustomerPhone(customer)}`
+          .toLowerCase()
+          .includes(normalizedCustomerSearch)
+      )
+    : cachedCustomers;
 
   const {
     data: medicineResponse,
@@ -256,9 +302,8 @@ export default function SalesPage() {
     });
   }, [medicines, search]);
 
-  const total = cart.reduce(
-    (sum, item) => sum + item.price * item.qty,
-    0
+  const total = roundMoney(
+    cart.reduce((sum, item) => sum + getLineTotal(item), 0)
   );
 
   const paid = amountPaid === "" ? total : Number(amountPaid);
@@ -342,6 +387,13 @@ export default function SalesPage() {
 
     try {
       const items = getReceiptItems(sale.items);
+      const totalAmount = Number(sale.totalAmount || 0);
+      const totalDiscount = roundMoney(
+        items.reduce(
+          (sum, item) => sum + Number(item.discountAmount || 0),
+          0
+        )
+      );
 
       await printReceipt({
         pharmacy: receiptPharmacy,
@@ -359,7 +411,9 @@ export default function SalesPage() {
 
           paymentMethod: sale.paymentMethod || "",
 
-          totalAmount: Number(sale.totalAmount || 0),
+          totalAmount,
+          totalDiscount,
+          subtotalBeforeDiscount: roundMoney(totalAmount + totalDiscount),
 
           amountPaid: Number(
             sale.amountPaid ?? sale.totalAmount ?? 0
@@ -384,6 +438,8 @@ export default function SalesPage() {
   };
 
   // Print newly created sale.
+  // Printing is deliberately independent of transaction creation:
+  // a printer failure must never turn a saved sale into a failed sale.
   const printNewSale = async ({
     result,
     cartItems,
@@ -391,6 +447,9 @@ export default function SalesPage() {
     payment,
     method,
     customerName,
+    customerId = null,
+    customerPointsBalanceBeforeSale = 0,
+    pendingSync = false,
   }) => {
     const savedSale =
       result?.data?.sale ||
@@ -417,6 +476,8 @@ export default function SalesPage() {
         customerName ||
         "Walk-in Customer",
 
+      customer: savedSale.customer || customerId || null,
+
       paymentMethod:
         savedSale.paymentMethod ||
         method,
@@ -433,14 +494,59 @@ export default function SalesPage() {
         savedSale.changeAmount ??
         Math.max(0, payment - saleTotal)
       ),
+
+      loyaltyPointsEarned: pendingSync
+        ? (customerId ? Math.floor(Number(saleTotal) / 100) : 0)
+        : Number(savedSale.loyaltyPointsEarned || 0),
+
+      customerPointsBalance: pendingSync
+        ? (
+            customerId
+              ? Number(customerPointsBalanceBeforeSale || 0) +
+                Math.floor(Number(saleTotal) / 100)
+              : 0
+          )
+        : Number(savedSale.customerPointsBalance || 0),
+
+      ...(pendingSync ? { syncStatus: "PENDING" } : {}),
     };
 
-    const receiptItems = cartItems.map((item) => ({
-      name: item.name,
-      quantity: item.qty,
-      price: item.price,
-      total: item.price * item.qty,
-    }));
+    console.info("[LOYALTY RECEIPT DEBUG]", {
+      pendingSync,
+      hasCustomer: Boolean(receiptSale.customer),
+      loyaltyPointsEarned: receiptSale.loyaltyPointsEarned,
+      customerPointsBalance: receiptSale.customerPointsBalance,
+      saleKeys: Object.keys(savedSale),
+    });
+
+    const receiptItems = cartItems.map((item) => {
+      const finalUnitPrice = getFinalUnitPrice(item);
+      const discountPercent = Number(item.discountPercent || 0);
+
+      return {
+        name: item.name,
+        quantity: item.qty,
+        price: item.price,
+        finalUnitPrice,
+        discountPercent,
+        discountAmount: roundMoney(
+          (item.price - finalUnitPrice) * item.qty
+        ),
+        total: roundMoney(finalUnitPrice * item.qty),
+      };
+    });
+
+    const totalDiscount = roundMoney(
+      receiptItems.reduce(
+        (sum, item) => sum + Number(item.discountAmount || 0),
+        0
+      )
+    );
+
+    receiptSale.totalDiscount = totalDiscount;
+    receiptSale.subtotalBeforeDiscount = roundMoney(
+      Number(receiptSale.totalAmount || saleTotal) + totalDiscount
+    );
 
     try {
       await printReceipt({
@@ -449,18 +555,29 @@ export default function SalesPage() {
         items: receiptItems,
       });
 
+      setErrorMessage("");
+
       setSuccessMessage(
-        `Sale ${receiptSale.reference} completed and receipt printed successfully.`
+        pendingSync
+          ? `Sale ${receiptSale.reference} was saved offline and the receipt was printed. It is awaiting synchronization.`
+          : `Sale ${receiptSale.reference} completed successfully and the receipt was printed.`
+      );
+    } catch (error) {
+      console.error(
+        `[SALE ${receiptSale.reference}] Receipt printing failed:`,
+        error
       );
 
-      setErrorMessage("");
-    } catch (error) {
       setSuccessMessage(
-        `Sale ${receiptSale.reference} was saved successfully.`
+        pendingSync
+          ? `Sale ${receiptSale.reference} was saved offline successfully.`
+          : `Sale ${receiptSale.reference} was completed successfully.`
       );
 
       setErrorMessage(
-        `Sale saved, but receipt printing failed: ${getErrorMessage(error)} You can retry from Sales History.`
+        pendingSync
+          ? `Printer unavailable. Your offline sale is safe and awaiting synchronization. Reconnect the printer and print the receipt from Sales History.`
+          : `Printer unavailable. Your sale was completed and saved successfully, but the receipt could not be printed. Reconnect the printer and print the receipt from Sales History.`
       );
     }
   };
@@ -502,6 +619,7 @@ export default function SalesPage() {
           price: Number(medicine.price),
           available: Number(medicine.quantity),
           qty: 1,
+          discountPercent: 0,
         },
       ];
     });
@@ -527,6 +645,100 @@ export default function SalesPage() {
     setCart((oldCart) =>
       oldCart.filter((item) => item.id !== medicineId)
     );
+
+  };
+
+  const updateCartItemField = (item, field, rawValue) => {
+    if (!canEditCartItems) return;
+
+    setCartInputDrafts((old) => ({
+      ...old,
+      [item.id]: {
+        ...old[item.id],
+        [field]: rawValue,
+      },
+    }));
+
+    if (rawValue === "") return;
+
+    const value = Number(rawValue);
+
+    if (!Number.isFinite(value)) return;
+
+    if (field === "qty") {
+      if (
+        !Number.isSafeInteger(value) ||
+        value < 1 ||
+        value > Number(item.available)
+      ) {
+        return;
+      }
+
+      setCart((oldCart) =>
+        oldCart.map((cartItem) =>
+          cartItem.id === item.id
+            ? { ...cartItem, qty: value }
+            : cartItem
+        )
+      );
+      return;
+    }
+
+    if (field === "discountPercent") {
+      if (value < 0 || value > 15) return;
+
+      setCart((oldCart) =>
+        oldCart.map((cartItem) =>
+          cartItem.id === item.id
+            ? {
+                ...cartItem,
+                discountPercent: roundMoney(value),
+              }
+            : cartItem
+        )
+      );
+    }
+  };
+
+  const commitCartItemField = (item, field) => {
+    const draft = cartInputDrafts[item.id]?.[field];
+
+    if (draft === undefined) return;
+
+    const value = Number(draft);
+    const valid =
+      draft !== "" &&
+      Number.isFinite(value) &&
+      (field === "qty"
+        ? Number.isSafeInteger(value) &&
+          value >= 1 &&
+          value <= Number(item.available)
+        : value >= 0 && value <= 15);
+
+    if (!valid) {
+      setErrorMessage(
+        field === "qty"
+          ? `Enter a whole quantity between 1 and ${item.available}.`
+          : "Discount must be between 0% and 15%."
+      );
+    } else {
+      setErrorMessage("");
+    }
+
+    setCartInputDrafts((old) => {
+      const next = { ...old };
+      if (next[item.id]) {
+        const itemDrafts = { ...next[item.id] };
+        delete itemDrafts[field];
+
+        if (Object.keys(itemDrafts).length) {
+          next[item.id] = itemDrafts;
+        } else {
+          delete next[item.id];
+        }
+      }
+      return next;
+    });
   };
 
   // --------------------------------------------------
@@ -565,6 +777,11 @@ export default function SalesPage() {
       amountPaid === "" ? total : amountPaid
     );
 
+    if (isOffline && paymentMethod !== "cash") {
+      setErrorMessage("Only cash sales are available while offline.");
+      return;
+    }
+
     // M-PESA: initiate payment only.
     // A successful STK request does not mean payment is completed.
     if (paymentMethod === "mpesa") {
@@ -598,6 +815,7 @@ export default function SalesPage() {
     }
 
     submittingRef.current = true;
+    setSavingSale(true);
 
     const cartSnapshot = cart.map((item) => ({ ...item }));
     const saleTotal = total;
@@ -606,10 +824,73 @@ export default function SalesPage() {
       selectedCustomer?.name || "Walk-in Customer";
 
     try {
+      if (isOffline) {
+        if (!window.desktop?.salesOutbox?.enqueue) {
+          throw new Error(
+            "Offline sales are unavailable in this desktop session."
+          );
+        }
+
+        if (!window.crypto?.randomUUID) {
+          throw new Error(
+            "This desktop session cannot generate a unique sale reference."
+          );
+        }
+
+        const mutationId = window.crypto.randomUUID();
+
+        const payload = {
+          items: cartSnapshot.map((item) => ({
+            medicine: item.id,
+            quantity: item.qty,
+            discountPercent: Number(item.discountPercent || 0),
+          })),
+          customer: selectedCustomer?._id || null,
+          customerName,
+          paymentMethod: "cash",
+          amountPaid: payment,
+        };
+
+        const queued = await window.desktop.salesOutbox.enqueue(
+          mutationId,
+          payload
+        );
+
+        if (!queued?.success) {
+          throw new Error("The offline sale could not be saved.");
+        }
+
+        const offlineReference =
+          `OFFLINE-${mutationId.slice(0, 8).toUpperCase()}`;
+
+        setCart([]);
+        clearSelectedCustomer();
+        setPaymentMethod("cash");
+        setAmountPaid("");
+        setShowMpesaModal(false);
+        setMpesaPhone("");
+        setUseAnotherMpesaNumber(false);
+
+        await printNewSale({
+          result: { data: { reference: offlineReference } },
+          cartItems: cartSnapshot,
+          saleTotal,
+          payment,
+          method: "cash",
+          customerName,
+          customerId: selectedCustomer?._id || null,
+          customerPointsBalanceBeforeSale: selectedCustomer?.loyaltyPoints || 0,
+          pendingSync: true,
+        });
+
+        return;
+      }
+
       const result = await createSale({
         items: cartSnapshot.map((item) => ({
           medicine: item.id,
           quantity: item.qty,
+          discountPercent: Number(item.discountPercent || 0),
         })),
 
         customer: selectedCustomer?._id || null,
@@ -641,11 +922,13 @@ export default function SalesPage() {
         payment,
         method,
         customerName,
+        customerId: selectedCustomer?._id || null,
       });
     } catch (error) {
       setErrorMessage(getErrorMessage(error));
     } finally {
       submittingRef.current = false;
+      setSavingSale(false);
     }
   };
 
@@ -725,6 +1008,15 @@ export default function SalesPage() {
   // --------------------------------------------------
   // EFFECTS
   // --------------------------------------------------
+
+  useEffect(() => {
+    if (isOffline) {
+      setPaymentMethod("cash");
+      setShowMpesaModal(false);
+      setMpesaPhone("");
+      setUseAnotherMpesaNumber(false);
+    }
+  }, [isOffline]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -852,60 +1144,105 @@ export default function SalesPage() {
               Your cart is empty. Add medicines to begin.
             </div>
           ) : (
-            <div className="cart-list">
-              {cart.map((item) => (
-                <div
-                  className="cart-row"
-                  key={item.id}
-                >
-                  <div>
-                    <b>{item.name}</b>
-                    <small>
-                      {money(item.price, currency)} each
-                    </small>
-                  </div>
+            <div className="cart-table-wrap">
+              <table className="cart-table">
+                <thead>
+                  <tr>
+                    <th>Medicine</th>
+                    <th>Unit price</th>
+                    <th>Available</th>
+                    <th>Quantity</th>
+                    <th>Discount</th>
+                    <th className="cart-table-number">Line total</th>
+                    <th aria-label="Actions"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cart.map((item) => {
+                    const lineTotal = getLineTotal(item);
+                    const discountPercent = Number(item.discountPercent || 0);
+                    const drafts = cartInputDrafts[item.id] || {};
 
-                  <div className="qty-control">
-                    <button
-                      type="button"
-                      aria-label={`Decrease ${item.name}`}
-                      disabled={item.qty <= 1}
-                      onClick={() =>
-                        updateQuantity(item.id, item.qty - 1)
-                      }
-                    >
-                      <Minus size={13} />
-                    </button>
-
-                    <span>{item.qty}</span>
-
-                    <button
-                      type="button"
-                      aria-label={`Increase ${item.name}`}
-                      disabled={item.qty >= item.available}
-                      onClick={() =>
-                        updateQuantity(item.id, item.qty + 1)
-                      }
-                    >
-                      <Plus size={13} />
-                    </button>
-                  </div>
-
-                  <b>
-                    {money(item.price * item.qty, currency)}
-                  </b>
-
-                  <button
-                    type="button"
-                    className="danger-icon"
-                    title="Remove item"
-                    aria-label={`Remove ${item.name}`}
-                    onClick={() => removeFromCart(item.id)}
-                  >
-                    <X size={15} />
-                  </button>
-                </div>
-              ))}
+                    return (
+                      <tr key={item.id}>
+                        <td className="cart-table-medicine">
+                          <strong>{item.name}</strong>
+                        </td>
+                        <td>{money(item.price, currency)}</td>
+                        <td>{item.available}</td>
+                        <td>
+                          {canEditCartItems ? (
+                            <input
+                              className="cart-inline-input cart-quantity-input"
+                              type="number"
+                              min="1"
+                              max={item.available}
+                              step="1"
+                              inputMode="numeric"
+                              aria-label={`Quantity for ${item.name}`}
+                              value={drafts.qty ?? item.qty}
+                              onChange={(event) =>
+                                updateCartItemField(item, "qty", event.target.value)
+                              }
+                              onBlur={() => commitCartItemField(item, "qty")}
+                            />
+                          ) : (
+                            <span>{item.qty}</span>
+                          )}
+                        </td>
+                        <td>
+                          {canEditCartItems ? (
+                            <div className="cart-inline-discount">
+                              <input
+                                className="cart-inline-input"
+                                type="number"
+                                min="0"
+                                max="15"
+                                step="0.5"
+                                inputMode="decimal"
+                                aria-label={`Discount percentage for ${item.name}`}
+                                value={drafts.discountPercent ?? discountPercent}
+                                onChange={(event) =>
+                                  updateCartItemField(
+                                    item,
+                                    "discountPercent",
+                                    event.target.value
+                                  )
+                                }
+                                onBlur={() =>
+                                  commitCartItemField(item, "discountPercent")
+                                }
+                              />
+                              <span>%</span>
+                            </div>
+                          ) : (
+                            <span>{discountPercent}%</span>
+                          )}
+                        </td>
+                        <td className="cart-table-number cart-table-line-total">
+                          {money(lineTotal, currency)}
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="danger-icon"
+                            title="Remove item"
+                            aria-label={`Remove ${item.name}`}
+                            onClick={() => removeFromCart(item.id)}
+                          >
+                            <X size={15} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {canEditCartItems && (
+                <p className="cart-edit-hint">
+                  You can enter quantities directly. Discounts are limited to 15%.
+                </p>
+              )}
             </div>
           )}
 
@@ -1022,8 +1359,12 @@ export default function SalesPage() {
               }}
             >
               <option value="cash">Cash</option>
-              <option value="mpesa">M-PESA</option>
-              <option value="card">Card</option>
+              <option value="mpesa" disabled={isOffline}>
+                M-PESA{isOffline ? " (online only)" : ""}
+              </option>
+              <option value="card" disabled={isOffline}>
+                Card{isOffline ? " (online only)" : ""}
+              </option>
             </select>
           </div>
 
@@ -1077,11 +1418,12 @@ export default function SalesPage() {
             disabled={
               !cart.length ||
               completingSale ||
+              savingSale ||
               pharmacyLoading
             }
             onClick={handleCompleteSale}
           >
-            {completingSale ? (
+            {completingSale || savingSale ? (
               <>
                 <Loader2 size={17} className="spin" />
                 Processing sale...

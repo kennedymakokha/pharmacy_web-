@@ -1,12 +1,8 @@
-
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ShieldCheck,
   Users,
-  Plus,
   Search,
-  Pencil,
-  Trash2,
   Check,
   X,
   Lock,
@@ -21,15 +17,18 @@ import {
   Package,
   FileBarChart,
   Settings,
+  RefreshCw,
+  AlertCircle,
 } from "lucide-react";
+
+import {
+  useGetRolesQuery,
+  useUpdateRolePermissionsMutation,
+} from "../../app/services/roleApi";
 
 import "./roles.css";
 
-// --------------------------------------------------
-// AVAILABLE PERMISSIONS
-// Keep these keys consistent with app/permissions.js
-// --------------------------------------------------
-
+// Permission keys must match the backend ROLE_CATALOG.
 const permissionGroups = [
   {
     title: "General",
@@ -48,9 +47,15 @@ const permissionGroups = [
   },
   {
     title: "Sales & Customers",
-    description: "Manage sales transactions and customers.",
+    description: "Control sales workspace, history and cart adjustments.",
     permissions: [
-      { key: "sales", label: "Sales", icon: ShoppingCart },
+      { key: "sales", label: "Create and process sales", icon: ShoppingCart },
+      { key: "sales.history", label: "View sales history", icon: FileBarChart },
+      {
+        key: "sales.adjust_item",
+        label: "Edit cart quantity and apply discounts (max 15%)",
+        icon: Settings,
+      },
       { key: "customers", label: "Customers", icon: Users },
       { key: "prescriptions", label: "Prescriptions", icon: FileBarChart },
     ],
@@ -70,7 +75,9 @@ const permissionGroups = [
     permissions: [
       { key: "reports", label: "Reports", icon: FileBarChart },
       { key: "users", label: "Staff & Users", icon: UserRound },
+      { key: "roles", label: "Roles & Permissions", icon: ShieldCheck },
       { key: "settings", label: "Settings", icon: Settings },
+      { key: "configurations", label: "Configurations", icon: Settings },
     ],
   },
 ];
@@ -79,166 +86,96 @@ const ALL_PERMISSIONS = permissionGroups.flatMap((group) =>
   group.permissions.map((permission) => permission.key)
 );
 
-// --------------------------------------------------
-// DEFAULT ROLES
-// These are starter values for the screen.
-// They will later be loaded from and saved to the API.
-// --------------------------------------------------
-
-const initialRoles = [
-  {
-    id: "admin",
-    name: "Administrator",
-    description: "Full access to every section of the pharmacy system.",
-    permissions: [...ALL_PERMISSIONS],
-    isSystem: true,
-    isAdmin: true,
-  },
-  {
-    id: "pharmacist",
-    name: "Pharmacist",
-    description: "Manages medicines, prescriptions and dispensing.",
-    permissions: [
-      "dashboard",
-      "medicines",
-      "categories",
-      "sales",
-      "inventory",
-      "customers",
-      "prescriptions",
-      "reports",
-    ],
-    isSystem: true,
-  },
-  {
-    id: "receptionist",
-    name: "Receptionist",
-    description: "Handles customer records and prescription reception.",
-    permissions: [
-      "dashboard",
-      "customers",
-      "prescriptions",
-      "sales",
-    ],
-    isSystem: true,
-  },
-  {
-    id: "storekeeper",
-    name: "Storekeeper",
-    description: "Manages medicine stock, purchases and suppliers.",
-    permissions: [
-      "dashboard",
-      "medicines",
-      "inventory",
-      "purchases",
-      "suppliers",
-    ],
-    isSystem: true,
-  },
-  {
-    id: "cashier",
-    name: "Cashier",
-    description: "Processes sales and maintains customer records.",
-    permissions: [
-      "dashboard",
-      "sales",
-      "customers",
-    ],
-    isSystem: true,
-  },
-  {
-    id: "accountant",
-    name: "Accountant",
-    description: "Reviews financial activity and pharmacy reports.",
-    permissions: [
-      "dashboard",
-      "sales",
-      "purchases",
-      "reports",
-    ],
-    isSystem: true,
-  },
-];
-
-// --------------------------------------------------
-// HELPERS
-// --------------------------------------------------
-
-function createRoleId(name) {
-  return `${name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")}-${Date.now()}`;
-}
-
-function formatRoleName(name) {
-  return name
-    .trim()
-    .replace(/\s+/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-// --------------------------------------------------
-// ROLES PAGE
-// --------------------------------------------------
+const isAdministrator = (role) =>
+  role?.key === "admin" || role?.permissions?.includes("*");
 
 export default function RolesPage() {
-  const [roles, setRoles] = useState(initialRoles);
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useGetRolesQuery();
+
+  const [
+    updateRolePermissions,
+    { isLoading: isSaving },
+  ] = useUpdateRolePermissionsMutation();
+
+  const roles = useMemo(
+    () => data?.roles || data?.permissions || [],
+    [data]
+  );
+
   const [selectedRoleId, setSelectedRoleId] = useState("pharmacist");
-
-  const [roleName, setRoleName] = useState("");
-  const [roleDescription, setRoleDescription] = useState("");
   const [permissions, setPermissions] = useState([]);
-
   const [search, setSearch] = useState("");
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newRoleName, setNewRoleName] = useState("");
-  const [newRoleDescription, setNewRoleDescription] = useState("");
-
   const [toast, setToast] = useState("");
+  const [saveError, setSaveError] = useState("");
 
   const selectedRole = useMemo(
-    () => roles.find((role) => role.id === selectedRoleId),
+    () => roles.find((role) => role.key === selectedRoleId) || null,
     [roles, selectedRoleId]
   );
 
   const filteredRoles = useMemo(
     () =>
       roles.filter((role) =>
-        role.name.toLowerCase().includes(search.toLowerCase())
+        role.label.toLowerCase().includes(search.toLowerCase())
       ),
     [roles, search]
   );
 
+  const adminRole = isAdministrator(selectedRole);
+
+  useEffect(() => {
+    if (!roles.length) return;
+
+    const selectedExists = roles.some(
+      (role) => role.key === selectedRoleId
+    );
+
+    if (!selectedExists) {
+      const preferredRole =
+        roles.find((role) => role.key === "pharmacist") || roles[0];
+
+      setSelectedRoleId(preferredRole.key);
+    }
+  }, [roles, selectedRoleId]);
+
   useEffect(() => {
     if (!selectedRole) return;
 
-    setRoleName(selectedRole.name);
-    setRoleDescription(selectedRole.description || "");
-    setPermissions([...selectedRole.permissions]);
-  }, [selectedRole]);
+    setPermissions(
+      adminRole
+        ? [...ALL_PERMISSIONS]
+        : [...(selectedRole.permissions || [])]
+    );
+
+    setSaveError("");
+  }, [selectedRole, adminRole]);
 
   function notify(message) {
     setToast(message);
-    window.setTimeout(() => setToast(""), 2600);
+    window.setTimeout(() => setToast(""), 2800);
   }
 
-  // ------------------------------------------------
-  // PERMISSION TOGGLE
-  // ------------------------------------------------
-
   function togglePermission(permission) {
-    if (selectedRole?.isAdmin) return;
+    if (adminRole || isSaving) return;
 
     setPermissions((current) =>
       current.includes(permission)
         ? current.filter((item) => item !== permission)
         : [...current, permission]
     );
+
+    setSaveError("");
   }
 
   function toggleGroup(group) {
-    if (selectedRole?.isAdmin) return;
+    if (adminRole || isSaving) return;
 
     const groupPermissions = group.permissions.map(
       (permission) => permission.key
@@ -253,141 +190,45 @@ export default function RolesPage() {
         ? current.filter(
             (permission) => !groupPermissions.includes(permission)
           )
-        : [
-            ...new Set([
-              ...current,
-              ...groupPermissions,
-            ]),
-          ]
+        : [...new Set([...current, ...groupPermissions])]
     );
+
+    setSaveError("");
   }
 
   function selectAllPermissions() {
-    if (selectedRole?.isAdmin) return;
-
+    if (adminRole || isSaving) return;
     setPermissions([...ALL_PERMISSIONS]);
+    setSaveError("");
   }
 
   function clearAllPermissions() {
-    if (selectedRole?.isAdmin) return;
-
+    if (adminRole || isSaving) return;
     setPermissions([]);
+    setSaveError("");
   }
 
-  // ------------------------------------------------
-  // SAVE ROLE
-  // ------------------------------------------------
+  async function saveRole() {
+    if (!selectedRole || adminRole || isSaving) return;
 
-  function saveRole() {
-    if (!selectedRole) return;
+    setSaveError("");
 
-    if (!roleName.trim()) {
-      notify("Role name is required");
-      return;
+    try {
+      await updateRolePermissions({
+        roleKey: selectedRole.key,
+        permissions: [...new Set(permissions)],
+      }).unwrap();
+
+      notify(`${selectedRole.label} permissions saved successfully.`);
+    } catch (saveRequestError) {
+      const message =
+        saveRequestError?.data?.message ||
+        saveRequestError?.error ||
+        "Unable to save role permissions.";
+
+      setSaveError(message);
     }
-
-    const duplicate = roles.some(
-      (role) =>
-        role.id !== selectedRole.id &&
-        role.name.trim().toLowerCase() ===
-          roleName.trim().toLowerCase()
-    );
-
-    if (duplicate) {
-      notify("A role with this name already exists");
-      return;
-    }
-
-    setRoles((current) =>
-      current.map((role) =>
-        role.id === selectedRole.id
-          ? {
-              ...role,
-              name: roleName.trim(),
-              description: roleDescription.trim(),
-              permissions: role.isAdmin
-                ? [...ALL_PERMISSIONS]
-                : [...permissions],
-            }
-          : role
-      )
-    );
-
-    notify("Role permissions updated");
   }
-
-  // ------------------------------------------------
-  // CREATE ROLE
-  // ------------------------------------------------
-
-  function createRole(e) {
-    e.preventDefault();
-
-    const name = formatRoleName(newRoleName);
-
-    if (!name) {
-      notify("Enter a role name");
-      return;
-    }
-
-    const exists = roles.some(
-      (role) =>
-        role.name.toLowerCase() === name.toLowerCase()
-    );
-
-    if (exists) {
-      notify("This role already exists");
-      return;
-    }
-
-    const newRole = {
-      id: createRoleId(name),
-      name,
-      description: newRoleDescription.trim(),
-      permissions: [],
-      isSystem: false,
-      isAdmin: false,
-    };
-
-    setRoles((current) => [...current, newRole]);
-    setSelectedRoleId(newRole.id);
-
-    setNewRoleName("");
-    setNewRoleDescription("");
-    setShowCreateModal(false);
-
-    notify("Role created. Configure its permissions.");
-  }
-
-  // ------------------------------------------------
-  // DELETE ROLE
-  // ------------------------------------------------
-
-  function deleteRole(role) {
-    if (role.isSystem) {
-      notify("System roles cannot be deleted");
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Delete the "${role.name}" role?`
-    );
-
-    if (!confirmed) return;
-
-    const remainingRoles = roles.filter(
-      (item) => item.id !== role.id
-    );
-
-    setRoles(remainingRoles);
-    setSelectedRoleId("pharmacist");
-
-    notify("Role deleted");
-  }
-
-  // ------------------------------------------------
-  // GROUP PERMISSION STATUS
-  // ------------------------------------------------
 
   function groupIsSelected(group) {
     return group.permissions.every((permission) =>
@@ -395,11 +236,62 @@ export default function RolesPage() {
     );
   }
 
-  if (!selectedRole) return null;
+  if (isLoading) {
+    return (
+      <div className="roles-page">
+        <div className="roles-loading">
+          <RefreshCw size={20} className="roles-spin" />
+          <span>Loading pharmacy roles and permissions...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="roles-page">
+        <div className="roles-error">
+          <AlertCircle size={21} />
+          <div>
+            <strong>Unable to load role permissions</strong>
+            <p>
+              {error?.data?.message ||
+                error?.error ||
+                "Check your connection and try again."}
+            </p>
+            <button
+              type="button"
+              className="roles-primary-btn"
+              onClick={refetch}
+            >
+              <RefreshCw size={16} />
+              Retry
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!selectedRole) {
+    return (
+      <div className="roles-page">
+        <div className="roles-error">
+          <AlertCircle size={21} />
+          <div>
+            <strong>No supported roles were returned</strong>
+            <p>
+              The backend did not return any pharmacy roles.
+              Refresh the page or contact your system administrator.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="roles-page">
-      {/* PAGE INTRO */}
       <div className="roles-intro">
         <div>
           <div className="roles-eyebrow">
@@ -410,30 +302,19 @@ export default function RolesPage() {
           <h2>Roles & Permissions</h2>
 
           <p>
-            Define what each staff role can access within your
-            pharmacy management system.
+            Configure what each supported staff role can access
+            within your pharmacy.
           </p>
         </div>
-
-        <button
-          type="button"
-          className="roles-primary-btn"
-          onClick={() => setShowCreateModal(true)}
-        >
-          <Plus size={18} />
-          Create role
-        </button>
       </div>
 
-      {/* SUMMARY */}
       <div className="roles-stats">
         <div className="roles-stat-card">
           <div className="roles-stat-icon blue">
             <ShieldCheck size={20} />
           </div>
-
           <div>
-            <span>Total roles</span>
+            <span>Supported roles</span>
             <strong>{roles.length}</strong>
           </div>
         </div>
@@ -442,7 +323,6 @@ export default function RolesPage() {
           <div className="roles-stat-icon green">
             <KeyRound size={20} />
           </div>
-
           <div>
             <span>Available permissions</span>
             <strong>{ALL_PERMISSIONS.length}</strong>
@@ -453,23 +333,20 @@ export default function RolesPage() {
           <div className="roles-stat-icon orange">
             <Users size={20} />
           </div>
-
           <div>
-            <span>Custom roles</span>
+            <span>Editable roles</span>
             <strong>
-              {roles.filter((role) => !role.isSystem).length}
+              {roles.filter((role) => !isAdministrator(role)).length}
             </strong>
           </div>
         </div>
       </div>
 
-      {/* MAIN CONTENT */}
       <div className="roles-workspace">
-        {/* ROLE LIST */}
         <aside className="roles-list-panel">
           <div className="roles-list-heading">
             <div>
-              <h3>System roles</h3>
+              <h3>Supported roles</h3>
               <span>{roles.length} available roles</span>
             </div>
           </div>
@@ -481,7 +358,7 @@ export default function RolesPage() {
               type="text"
               placeholder="Search roles..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(event) => setSearch(event.target.value)}
             />
 
             {search && (
@@ -497,19 +374,18 @@ export default function RolesPage() {
 
           <div className="roles-list">
             {filteredRoles.map((role) => {
-              const active = selectedRoleId === role.id;
+              const active = selectedRoleId === role.key;
+              const isAdmin = isAdministrator(role);
 
               return (
                 <button
                   type="button"
-                  key={role.id}
-                  className={`role-list-item ${
-                    active ? "selected" : ""
-                  }`}
-                  onClick={() => setSelectedRoleId(role.id)}
+                  key={role.key}
+                  className={`role-list-item ${active ? "selected" : ""}`}
+                  onClick={() => setSelectedRoleId(role.key)}
                 >
                   <div className="role-avatar">
-                    {role.isAdmin ? (
+                    {isAdmin ? (
                       <ShieldCheck size={20} />
                     ) : (
                       <UserRound size={20} />
@@ -517,12 +393,11 @@ export default function RolesPage() {
                   </div>
 
                   <div className="role-list-info">
-                    <strong>{role.name}</strong>
-
+                    <strong>{role.label}</strong>
                     <span>
-                      {role.isAdmin
+                      {isAdmin
                         ? "Full system access"
-                        : `${role.permissions.length} permissions`}
+                        : `${(role.permissions || []).length} permissions`}
                     </span>
                   </div>
 
@@ -536,19 +411,16 @@ export default function RolesPage() {
             })}
 
             {filteredRoles.length === 0 && (
-              <div className="roles-empty">
-                No roles found.
-              </div>
+              <div className="roles-empty">No roles found.</div>
             )}
           </div>
         </aside>
 
-        {/* PERMISSION EDITOR */}
         <section className="roles-editor">
           <div className="roles-editor-header">
             <div className="roles-editor-title">
               <div className="role-avatar large">
-                {selectedRole.isAdmin ? (
+                {adminRole ? (
                   <ShieldCheck size={23} />
                 ) : (
                   <UserRound size={23} />
@@ -557,13 +429,10 @@ export default function RolesPage() {
 
               <div>
                 <div className="roles-title-line">
-                  <h3>{selectedRole.name}</h3>
-
-                  {selectedRole.isSystem && (
-                    <span className="role-system-badge">
-                      System role
-                    </span>
-                  )}
+                  <h3>{selectedRole.label}</h3>
+                  <span className="role-system-badge">
+                    System role
+                  </span>
                 </div>
 
                 <p>
@@ -572,88 +441,42 @@ export default function RolesPage() {
                 </p>
               </div>
             </div>
-
-            {!selectedRole.isSystem && (
-              <button
-                type="button"
-                className="roles-delete-btn"
-                onClick={() => deleteRole(selectedRole)}
-                title="Delete role"
-              >
-                <Trash2 size={17} />
-              </button>
-            )}
           </div>
 
-          {/* ROLE DETAILS */}
-          <div className="roles-details">
-            <label className="roles-field">
-              <span>Role name</span>
-
-              <input
-                type="text"
-                value={roleName}
-                disabled={selectedRole.isAdmin}
-                onChange={(e) => setRoleName(e.target.value)}
-                placeholder="Enter role name"
-              />
-            </label>
-
-            <label className="roles-field">
-              <span>Description</span>
-
-              <input
-                type="text"
-                value={roleDescription}
-                disabled={selectedRole.isAdmin}
-                onChange={(e) =>
-                  setRoleDescription(e.target.value)
-                }
-                placeholder="Describe this role"
-              />
-            </label>
-          </div>
-
-          {/* ADMIN NOTICE */}
-          {selectedRole.isAdmin && (
+          {adminRole && (
             <div className="roles-admin-notice">
               <Lock size={18} />
-
               <div>
                 <strong>Administrator has full access</strong>
-
                 <p>
-                  Administrators automatically have access to
-                  every page. These permissions cannot be restricted.
+                  Administrator permissions are fixed and cannot
+                  be restricted. This role always retains full access.
                 </p>
               </div>
             </div>
           )}
 
-          {/* PERMISSION TOOLBAR */}
           <div className="permissions-heading">
             <div>
-              <h3>Page permissions</h3>
-
+              <h3>Permissions</h3>
               <p>
-                Select the sections this role is allowed to access.
+                Select the pages and actions this role is allowed to use.
               </p>
             </div>
 
             <span className="permission-count">
-              {selectedRole.isAdmin
-                ? ALL_PERMISSIONS.length
-                : permissions.length}
+              {adminRole ? ALL_PERMISSIONS.length : permissions.length}
               {" / "}
               {ALL_PERMISSIONS.length} selected
             </span>
           </div>
 
-          {!selectedRole.isAdmin && (
+          {!adminRole && (
             <div className="permissions-toolbar">
               <button
                 type="button"
                 onClick={selectAllPermissions}
+                disabled={isSaving}
               >
                 <CheckSquare size={16} />
                 Select all
@@ -662,6 +485,7 @@ export default function RolesPage() {
               <button
                 type="button"
                 onClick={clearAllPermissions}
+                disabled={isSaving}
               >
                 <Square size={16} />
                 Clear all
@@ -669,34 +493,29 @@ export default function RolesPage() {
             </div>
           )}
 
-          {/* PERMISSION GROUPS */}
           <div className="permission-groups">
             {permissionGroups.map((group) => {
               const allSelected =
-                selectedRole.isAdmin || groupIsSelected(group);
+                adminRole || groupIsSelected(group);
 
               return (
-                <div
-                  className="permission-group"
-                  key={group.title}
-                >
+                <div className="permission-group" key={group.title}>
                   <div className="permission-group-heading">
                     <div>
                       <h4>{group.title}</h4>
                       <p>{group.description}</p>
                     </div>
 
-                    {!selectedRole.isAdmin && (
+                    {!adminRole && (
                       <button
                         type="button"
                         className={`permission-select-group ${
                           allSelected ? "active" : ""
                         }`}
                         onClick={() => toggleGroup(group)}
+                        disabled={isSaving}
                       >
-                        {allSelected
-                          ? "Clear group"
-                          : "Select group"}
+                        {allSelected ? "Clear group" : "Select group"}
                       </button>
                     )}
                   </div>
@@ -704,9 +523,8 @@ export default function RolesPage() {
                   <div className="permission-options">
                     {group.permissions.map((permission) => {
                       const Icon = permission.icon;
-
                       const checked =
-                        selectedRole.isAdmin ||
+                        adminRole ||
                         permissions.includes(permission.key);
 
                       return (
@@ -714,14 +532,12 @@ export default function RolesPage() {
                           key={permission.key}
                           className={`permission-option ${
                             checked ? "checked" : ""
-                          } ${
-                            selectedRole.isAdmin ? "locked" : ""
-                          }`}
+                          } ${adminRole ? "locked" : ""}`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
-                            disabled={selectedRole.isAdmin}
+                            disabled={adminRole || isSaving}
                             onChange={() =>
                               togglePermission(permission.key)
                             }
@@ -747,14 +563,21 @@ export default function RolesPage() {
             })}
           </div>
 
-          {/* EDITOR FOOTER */}
+          {saveError && (
+            <div className="roles-save-error">
+              <AlertCircle size={17} />
+              <span>{saveError}</span>
+            </div>
+          )}
+
           <div className="roles-editor-footer">
             <div className="roles-footer-info">
               <ShieldCheck size={17} />
-
               <span>
-                Changes affect users assigned to this role once
-                saved to the system.
+                {adminRole
+                  ? "Administrator access is permanently enabled."
+                  : "Changes are saved to this pharmacy and apply to users assigned to this role."}
+                {isFetching && !isSaving ? " Refreshing..." : ""}
               </span>
             </div>
 
@@ -762,93 +585,19 @@ export default function RolesPage() {
               type="button"
               className="roles-primary-btn"
               onClick={saveRole}
-              disabled={selectedRole.isAdmin}
+              disabled={adminRole || isSaving}
             >
-              <Save size={17} />
-              Save changes
+              {isSaving ? (
+                <RefreshCw size={17} className="roles-spin" />
+              ) : (
+                <Save size={17} />
+              )}
+              {isSaving ? "Saving..." : "Save changes"}
             </button>
           </div>
         </section>
       </div>
 
-      {/* CREATE ROLE MODAL */}
-      {showCreateModal && (
-        <div
-          className="roles-modal-overlay"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) {
-              setShowCreateModal(false);
-            }
-          }}
-        >
-          <div className="roles-modal">
-            <div className="roles-modal-header">
-              <div>
-                <h3>Create new role</h3>
-                <p>
-                  Add a role, then configure its page permissions.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowCreateModal(false)}
-              >
-                <X size={19} />
-              </button>
-            </div>
-
-            <form onSubmit={createRole}>
-              <label className="roles-field">
-                <span>Role name</span>
-
-                <input
-                  autoFocus
-                  required
-                  value={newRoleName}
-                  onChange={(e) =>
-                    setNewRoleName(e.target.value)
-                  }
-                  placeholder="e.g. Branch Manager"
-                />
-              </label>
-
-              <label className="roles-field">
-                <span>Description</span>
-
-                <textarea
-                  rows={3}
-                  value={newRoleDescription}
-                  onChange={(e) =>
-                    setNewRoleDescription(e.target.value)
-                  }
-                  placeholder="What will this role be responsible for?"
-                />
-              </label>
-
-              <div className="roles-modal-actions">
-                <button
-                  type="button"
-                  className="roles-cancel-btn"
-                  onClick={() => setShowCreateModal(false)}
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="roles-primary-btn"
-                >
-                  <Plus size={17} />
-                  Create role
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* TOAST */}
       {toast && (
         <div className="roles-toast">
           <Check size={17} />
