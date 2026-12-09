@@ -86,8 +86,9 @@ const ALL_PERMISSIONS = permissionGroups.flatMap((group) =>
   group.permissions.map((permission) => permission.key)
 );
 
-const isAdministrator = (role) =>
-  role?.key === "admin" || role?.permissions?.includes("*");
+const SUPPORTED_ROLE_KEYS = new Set(["admin", "pharmacist", "sales_representative"]);
+
+const isAdministrator = (role) => role?.key === "admin";
 
 export default function RolesPage() {
   const {
@@ -105,7 +106,10 @@ export default function RolesPage() {
   ] = useUpdateRolePermissionsMutation();
 
   const roles = useMemo(
-    () => data?.roles || data?.permissions || [],
+    () =>
+      (data?.roles || data?.permissions || []).filter((role) =>
+        SUPPORTED_ROLE_KEYS.has(role.key)
+      ),
     [data]
   );
 

@@ -56,6 +56,8 @@ export default function Sidebar({
   mobileOpen,
   onCloseMobile,
 }) {
+  const isElectron = Boolean(window.desktop?.isElectron);
+
   const visibleNav = Object.entries(PAGE_PERMISSIONS).filter(
     ([permission]) => canAccessPage(currentUser, permission)
   );
@@ -166,36 +168,36 @@ export default function Sidebar({
           )}
         </nav>
 
-     
-{/* SIDEBAR BOTTOM */}
-<div className="sidebar-bottom">
-  {!collapsed && (
-    <div className="health-note">
-      {tagline}
-    </div>
-  )}
+        {/* SIDEBAR BOTTOM */}
+        <div className="sidebar-bottom">
+          {!collapsed && (
+            <div className="health-note">
+              {tagline}
+            </div>
+          )}
 
-  <button
-    type="button"
-    className="logout"
-    onClick={onSwitchUser}
-    title="Switch user"
-  >
-    <UserRound size={17} />
-    {!collapsed && <span>Switch user</span>}
-  </button>
+          {isElectron && (
+            <button
+              type="button"
+              className="logout"
+              onClick={onSwitchUser}
+              title="Switch user"
+            >
+              <UserRound size={17} />
+              {!collapsed && <span>Switch user</span>}
+            </button>
+          )}
 
-  <button
-    type="button"
-    className="logout"
-    onClick={onLogout}
-    title="Log out"
-  >
-    <LogOut size={17} />
-    {!collapsed && <span>Log out</span>}
-  </button>
-</div>
-
+          <button
+            type="button"
+            className="logout"
+            onClick={onLogout}
+            title="Log out"
+          >
+            <LogOut size={17} />
+            {!collapsed && <span>Log out</span>}
+          </button>
+        </div>
       </aside>
     </>
   );
