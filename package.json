@@ -8,10 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "electron:dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && electron .\"",
-    "electron:build": "npm run build:electron && electron-builder",
+    "electron:build": "npm run build:electron && electron-builder --linux AppImage deb",
     "build:electron": "vite build --base=./",
-    "electron:build:linux": "npm run build:electron && electron-builder --config electron-builder.linux.json --linux AppImage deb",
-    "electron:build:win": "npm run build:electron && electron-builder --config electron-builder.win.json --win nsis --x64"
+    "electron:build:linux": "npm run build:electron && electron-builder --linux AppImage deb",
+    "electron:build:win": "npm run build:electron && electron-builder --win nsis --x64"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.14.0",
@@ -42,7 +42,8 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "package.json"
+      "package.json",
+      "node_modules/better-sqlite3/**/*"
     ],
     "linux": {
       "target": [
@@ -51,8 +52,8 @@
       ],
       "category": "Office",
       "maintainer": "Mtandao Ltd <katchibo2@gmail.com>",
-      "desktopName": "Pharmacy Management System",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "icon": "build/icons/512x512.png"
     },
     "win": {
       "target": [
@@ -62,7 +63,8 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "icon": "build/icons/pharmacy-icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -71,11 +73,16 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Pharmacy Management System",
       "uninstallDisplayName": "Pharmacy Management System"
-    }
+    },
+    "npmRebuild": false,
+    "asarUnpack": [
+      "**/*.node"
+    ]
   },
   "description": "Pharmacy Management System by Mtandao Ltd",
   "author": {
     "name": "Mtandao Ltd",
     "email": "katchibo2@gmail.com"
-  }
+  },
+  "desktopName": "co.mtandao.pharmacy"
 }

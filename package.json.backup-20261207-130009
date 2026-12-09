@@ -1,0 +1,81 @@
+{
+  "name": "pharmacy-management-system",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "electron:dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && electron .\"",
+    "electron:build": "npm run build:electron && electron-builder",
+    "build:electron": "vite build --base=./",
+    "electron:build:linux": "npm run build:electron && electron-builder --config electron-builder.linux.json --linux AppImage deb",
+    "electron:build:win": "npm run build:electron && electron-builder --config electron-builder.win.json --win nsis --x64"
+  },
+  "dependencies": {
+    "@reduxjs/toolkit": "^2.14.0",
+    "better-sqlite3": "^13.2.0",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-redux": "^9.3.1",
+    "react-router-dom": "^7.18.5"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^10.1.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "vite": "^6.0.5",
+    "wait-on": "^9.5.1"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "co.mtandao.pharmacy",
+    "productName": "Pharmacy Management System",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "maintainer": "Mtandao Ltd <katchibo2@gmail.com>",
+      "desktopName": "Pharmacy Management System",
+      "syncDesktopName": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pharmacy Management System",
+      "uninstallDisplayName": "Pharmacy Management System"
+    }
+  },
+  "description": "Pharmacy Management System by Mtandao Ltd",
+  "author": {
+    "name": "Mtandao Ltd",
+    "email": "katchibo2@gmail.com"
+  }
+}

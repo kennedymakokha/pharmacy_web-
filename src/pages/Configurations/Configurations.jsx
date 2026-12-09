@@ -1,3 +1,4 @@
+
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -25,11 +26,21 @@ import {
 } from "../../app/services/printerService";
 import "./configurations.css";
 
+const PRINTER_AGENT_VERSION = "1.0.7";
+
+const PRINTER_AGENT_RELEASE =
+  "https://github.com/kennedymakokha/phamacy-printer-agent-/releases/download/v1.0.7";
+
+const installerLinks = {
+  windows: `${PRINTER_AGENT_RELEASE}/Pharmacy.Printer.Agent.Setup.1.0.7.exe`,
+  linuxDeb: `${PRINTER_AGENT_RELEASE}/pharmacy-printer-agent_1.0.7_amd64.deb`,
+  linuxAppImage: `${PRINTER_AGENT_RELEASE}/Pharmacy.Printer.Agent-1.0.7.AppImage`,
+};
+
 function ConfigurationsPage({ notify }) {
   const { data } = useGetMyPharmacyQuery();
   const pharmacy = data?.data;
 
-  // Printer state
   const [printerStatus, setPrinterStatus] = useState(null);
   const [printers, setPrinters] = useState([]);
   const [bluetoothDevices, setBluetoothDevices] = useState([]);
@@ -38,7 +49,8 @@ function ConfigurationsPage({ notify }) {
   const [paperProfile, setPaperProfile] = useState("58mm");
 
   const [selectedPrinter, setSelectedPrinter] = useState("");
-  const [selectedBluetoothAddress, setSelectedBluetoothAddress] = useState("");
+  const [selectedBluetoothAddress, setSelectedBluetoothAddress] =
+    useState("");
 
   const [bluetoothName, setBluetoothName] = useState("");
   const [bluetoothChannel, setBluetoothChannel] = useState(1);
@@ -51,7 +63,6 @@ function ConfigurationsPage({ notify }) {
   const [printerTesting, setPrinterTesting] = useState(false);
   const [printerError, setPrinterError] = useState("");
 
-  // Automatic printer pairing state
   const [printerPaired, setPrinterPaired] = useState(false);
   const [printerPairing, setPrinterPairing] = useState(false);
   const [printerPairingMessage, setPrinterPairingMessage] = useState(
@@ -68,88 +79,83 @@ function ConfigurationsPage({ notify }) {
   // BLUETOOTH DEVICE DISCOVERY
   // ---------------------------------------------
 
- const refreshBluetoothDevices = useCallback(async () => {
-  setBluetoothLoading(true);
-  setPrinterError("");
+  const refreshBluetoothDevices = useCallback(async () => {
+    setBluetoothLoading(true);
+    setPrinterError("");
 
-  try {
-    const devices = await getAvailableBluetoothDevices();
+    try {
+      const devices = await getAvailableBluetoothDevices();
+      const deviceList = Array.isArray(devices) ? devices : [];
 
-    const deviceList = Array.isArray(devices) ? devices : [];
+      setBluetoothDevices(deviceList);
 
-    setBluetoothDevices(deviceList);
-
-    notifyRef.current?.(
-      deviceList.length
-        ? `${deviceList.length} Bluetooth device(s) found`
-        : "No paired Bluetooth devices found"
-    );
-  } catch (error) {
-    setPrinterError(
-      error.message || "Could not discover Bluetooth devices"
-    );
-  } finally {
-    setBluetoothLoading(false);
-  }
-}, []);
+      notifyRef.current?.(
+        deviceList.length
+          ? `${deviceList.length} Bluetooth device(s) found`
+          : "No paired Bluetooth devices found"
+      );
+    } catch (error) {
+      setPrinterError(
+        error.message || "Could not discover Bluetooth devices"
+      );
+    } finally {
+      setBluetoothLoading(false);
+    }
+  }, []);
 
   // ---------------------------------------------
   // PRINTER STATUS AND DISCOVERY
   // ---------------------------------------------
 
-const refreshPrinter = useCallback(async () => {
-  setPrinterLoading(true);
-  setPrinterError("");
+  const refreshPrinter = useCallback(async () => {
+    setPrinterLoading(true);
+    setPrinterError("");
 
-  try {
-    const status = await getPrinterStatus();
+    try {
+      const status = await getPrinterStatus();
 
-    setPrinterStatus(status);
-    setConnectionType(status.connectionType || "usb");
-    setPaperProfile(status.paperProfile || "58mm");
+      setPrinterStatus(status);
+      setConnectionType(status.connectionType || "usb");
+      setPaperProfile(status.paperProfile || "58mm");
 
-    if (status.connectionType === "bluetooth") {
-      setSelectedBluetoothAddress(
-        status.bluetoothAddress || ""
+      if (status.connectionType === "bluetooth") {
+        setSelectedBluetoothAddress(status.bluetoothAddress || "");
+        setBluetoothName(status.bluetoothName || status.printer || "");
+        setBluetoothChannel(status.bluetoothChannel || 1);
+        setBluetoothDevicePath(
+          status.bluetoothDevicePath || "/dev/rfcomm0"
+        );
+      } else {
+        setSelectedPrinter(status.printer || "");
+      }
+
+      const usbResult = await getAvailablePrinters()
+        .then((value) => ({
+          success: true,
+          value: Array.isArray(value) ? value : [],
+        }))
+        .catch(() => ({
+          success: false,
+          value: [],
+        }));
+
+      setPrinters(usbResult.value);
+
+      if (status.connectionType === "bluetooth") {
+        await refreshBluetoothDevices();
+      }
+    } catch (error) {
+      setPrinterStatus(null);
+      setPrinters([]);
+
+      setPrinterError(
+        error.message || "Cannot connect to Printer Agent"
       );
-
-      setBluetoothName(status.bluetoothName || status.printer || "");
-
-      setBluetoothChannel(status.bluetoothChannel || 1);
-
-      setBluetoothDevicePath(
-        status.bluetoothDevicePath || "/dev/rfcomm0"
-      );
-    } else {
-      setSelectedPrinter(status.printer || "");
+    } finally {
+      setPrinterLoading(false);
     }
+  }, [refreshBluetoothDevices]);
 
-    const usbResult = await getAvailablePrinters()
-      .then((value) => ({
-        success: true,
-        value: Array.isArray(value) ? value : [],
-      }))
-      .catch(() => ({
-        success: false,
-        value: [],
-      }));
-
-    setPrinters(usbResult.value);
-
-    if (status.connectionType === "bluetooth") {
-      await refreshBluetoothDevices();
-    }
-  } catch (error) {
-    setPrinterStatus(null);
-    setPrinters([]);
-
-    setPrinterError(
-      error.message || "Cannot connect to Printer Agent"
-    );
-  } finally {
-    setPrinterLoading(false);
-  }
-}, [refreshBluetoothDevices]);
   useEffect(() => {
     refreshPrinter();
   }, [refreshPrinter]);
@@ -161,7 +167,9 @@ const refreshPrinter = useCallback(async () => {
   const handleBluetoothSelection = (address) => {
     setSelectedBluetoothAddress(address);
 
-    const device = bluetoothDevices.find((item) => item.address === address);
+    const device = bluetoothDevices.find(
+      (item) => item.address === address
+    );
 
     if (device) {
       setBluetoothName(device.name);
@@ -202,7 +210,9 @@ const refreshPrinter = useCallback(async () => {
 
   const handleConfigurePrinter = async () => {
     if (!printerPaired) {
-      setPrinterError("Pair this browser with the printer before configuring it.");
+      setPrinterError(
+        "Pair this browser with the printer before configuring it."
+      );
       return;
     }
 
@@ -236,7 +246,6 @@ const refreshPrinter = useCallback(async () => {
       }
 
       await refreshPrinter();
-
       notify?.("Printer configured successfully");
     } catch (error) {
       setPrinterError(error.message);
@@ -252,7 +261,9 @@ const refreshPrinter = useCallback(async () => {
 
   const handleTestPrinter = async () => {
     if (!printerPaired) {
-      setPrinterError("Pair this browser with the printer before testing it.");
+      setPrinterError(
+        "Pair this browser with the printer before testing it."
+      );
       return;
     }
 
@@ -316,78 +327,246 @@ const refreshPrinter = useCallback(async () => {
     }
   };
 
-
   return (
     <div className="configurations-page">
+      {/* PRINTER AGENT INSTALLERS */}
+
       <section className="panel installer-panel">
         <div className="config-section-heading">
           <div>
-            <h3><Download size={19} /> Printer Agent installers</h3>
+            <h3>
+              <Download size={19} />
+              Printer Agent installers
+            </h3>
+
             <p className="muted">
-              Install the local Pharmacy Printer Agent on each computer that
-              will print receipts.
+              Install the local Pharmacy Printer Agent on each computer
+              that will print receipts.
             </p>
           </div>
         </div>
 
         <div className="installer-grid">
+          {/* WINDOWS */}
+
           <article className="installer-card">
-            <div className="installer-icon windows" aria-label="Windows"><span className="windows-logo"><i></i><i></i><i></i><i></i></span></div>
+            <div className="installer-icon windows" aria-label="Windows">
+              <span className="windows-logo">
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+              </span>
+            </div>
+
             <div className="installer-card-content">
               <strong>Windows installer</strong>
-              <p className="muted">Windows 10/11 · 64-bit · Setup executable</p>
+
+              <p className="muted">
+                Windows 10/11 · 64-bit · Setup executable
+              </p>
+
+              <p className="muted">
+                Version {PRINTER_AGENT_VERSION}
+              </p>
+
               <a
-  className="btn primary installer-download"
-  href="https://github.com/kennedymakokha/pharmacy_web-/releases/download/v1.0.0/Pharmacy-Printer-Agent-Setup-1.0.0.exe"
->
-  <Download size={16} /> Download for Windows
-</a>
+                className="btn primary installer-download"
+                href={installerLinks.windows}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Download size={16} />
+                Download for Windows
+              </a>
             </div>
           </article>
 
+          {/* LINUX DEB */}
+
           <article className="installer-card">
-            <div className="installer-icon linux" aria-label="Linux"><span className="linux-logo">🐧</span></div>
+            <div className="installer-icon linux" aria-label="Linux">
+              <span className="linux-logo">🐧</span>
+            </div>
+
             <div className="installer-card-content">
               <strong>Linux installer</strong>
-              <p className="muted">Debian / Ubuntu · 64-bit · DEB package</p>
-             <a
-  className="btn primary installer-download"
-  href="https://github.com/kennedymakokha/pharmacy_web-/releases/download/v1.0.0/pharmacy-printer-agent_1.0.5_amd64.deb"
->
-  <Download size={16} /> Download for Linux
-</a>
+
+              <p className="muted">
+                Debian / Ubuntu · 64-bit · DEB package
+              </p>
+
+              <p className="muted">
+                Version {PRINTER_AGENT_VERSION}
+              </p>
+
+              <a
+                className="btn primary installer-download"
+                href={installerLinks.linuxDeb}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Download size={16} />
+                Download DEB
+              </a>
             </div>
           </article>
 
+          {/* LINUX APPIMAGE */}
+
           <article className="installer-card">
-            <div className="installer-icon mac" aria-label="macOS"><span className="mac-logo">●</span></div>
+            <div
+              className="installer-icon linux"
+              aria-label="Linux AppImage"
+            >
+              <span className="linux-logo">🐧</span>
+            </div>
+
+            <div className="installer-card-content">
+              <strong>Linux AppImage</strong>
+
+              <p className="muted">
+                Linux · 64-bit · Portable application
+              </p>
+
+              <p className="muted">
+                Version {PRINTER_AGENT_VERSION}
+              </p>
+
+              <a
+                className="btn primary installer-download"
+                href={installerLinks.linuxAppImage}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Download size={16} />
+                Download AppImage
+              </a>
+            </div>
+          </article>
+
+          {/* MACOS */}
+
+          <article className="installer-card">
+            <div className="installer-icon mac" aria-label="macOS">
+              <span className="mac-logo">●</span>
+            </div>
+
             <div className="installer-card-content">
               <strong>macOS installer</strong>
-              <p className="muted">macOS · Apple Silicon (M1/M2/M3/M4) · DMG image</p>
-             <a
-  className="btn primary installer-download"
-  href="https://github.com/kennedymakokha/pharmacy_web-/releases/download/v1.0.0/pharmacy-printer-agent-1.0.0-arm64.dmg"
->
-  <Download size={16} /> Download for macOS
-</a>
+
+              <p className="muted">
+                macOS · Apple Silicon and Intel
+              </p>
+
+              <p className="muted">
+                Version {PRINTER_AGENT_VERSION} · Coming soon
+              </p>
+
+              <button
+                type="button"
+                className="btn secondary installer-download"
+                disabled
+              >
+                <Download size={16} />
+                macOS installer coming soon
+              </button>
             </div>
           </article>
         </div>
 
         <p className="muted installer-note">
-          Install and start the agent on this computer, then refresh the
-          connection status below. The agent runs locally at
-          http://127.0.0.1:3333.
+          Printer Agent version {PRINTER_AGENT_VERSION} is available
+          for Windows 64-bit and Linux 64-bit. Install and start the
+          agent on each computer, then refresh the connection status
+          below. The agent runs locally at http://127.0.0.1:3333.
+          The macOS installer will be published separately when ready.
         </p>
       </section>
 
       {/* PRINTER CONFIGURATION */}
 
-      <div className="panel printer-settings-panel">
+      <section className="panel installer-panel">
+  <div className="installer-heading">
+    <div>
+      <h3>Pharmacy Management System Desktop Installers</h3>
+      <p>Download the desktop application for your operating system.</p>
+    </div>
+  </div>
+
+  <div className="installer-grid">
+    <div className="installer-card">
+      <div className="installer-icon windows">
+        <span className="windows-logo">
+          <i /><i /><i /><i />
+        </span>
+      </div>
+      <div className="installer-card-content">
+        <strong>Windows 10 / 11</strong>
+        <p>64-bit Windows installer.</p>
+        <a
+          className="btn btn-primary installer-download"
+          href="https://github.com/kennedymakokha/phamacy-printer-agent-/releases/download/pharmacy-desktop-v1.0.0/Pharmacy.Management.System.Setup.1.0.0.exe"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <Download size={15} />
+          Download EXE
+        </a>
+      </div>
+    </div>
+
+    <div className="installer-card">
+      <div className="installer-icon linux">
+        <span className="linux-logo">🐧</span>
+      </div>
+      <div className="installer-card-content">
+        <strong>Linux DEB</strong>
+        <p>For Ubuntu, Debian and compatible distributions.</p>
+        <a
+          className="btn btn-primary installer-download"
+          href="https://github.com/kennedymakokha/phamacy-printer-agent-/releases/download/pharmacy-desktop-v1.0.0/pharmacy-management-system_1.0.0_amd64.deb"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <Download size={15} />
+          Download DEB
+        </a>
+      </div>
+    </div>
+
+    <div className="installer-card">
+      <div className="installer-icon linux">
+        <span className="linux-logo">🐧</span>
+      </div>
+      <div className="installer-card-content">
+        <strong>Linux AppImage</strong>
+        <p>Portable application for 64-bit Linux systems.</p>
+        <a
+          className="btn btn-primary installer-download"
+          href="https://github.com/kennedymakokha/phamacy-printer-agent-/releases/download/pharmacy-desktop-v1.0.0/Pharmacy%20Management%20System-1.0.0.AppImage"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <Download size={15} />
+          Download AppImage
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <p className="installer-note">
+    Install the desktop application first, then configure your pharmacy account
+    and printer settings.
+  </p>
+</section>
+
+<div className="panel printer-settings-panel">
         <div className="printer-settings-heading">
           <div>
             <h3>
-              <Printer /> Receipt printer
+              <Printer />
+              Receipt printer
             </h3>
 
             <p className="muted">
@@ -454,17 +633,27 @@ const refreshPrinter = useCallback(async () => {
         <div className="printer-pairing-card">
           <div className="printer-pairing-heading">
             <ShieldCheck size={20} />
+
             <div>
               <strong>Secure printer pairing</strong>
+
               <p className="muted">
-                Pair this browser with the printer agent installed on this computer.
+                Pair this browser with the printer agent installed on
+                this computer.
               </p>
             </div>
           </div>
 
           <div className="printer-pairing-status">
-            <span className={`printer-pairing-indicator ${printerPaired ? "paired" : "unpaired"}`} />
-            <strong>{printerPaired ? "Browser paired" : "Browser not paired"}</strong>
+            <span
+              className={`printer-pairing-indicator ${
+                printerPaired ? "paired" : "unpaired"
+              }`}
+            />
+
+            <strong>
+              {printerPaired ? "Browser paired" : "Browser not paired"}
+            </strong>
           </div>
 
           {!printerPaired && (
@@ -489,14 +678,19 @@ const refreshPrinter = useCallback(async () => {
           )}
 
           {printerPairingMessage && (
-            <p className={`printer-pairing-message ${printerPaired ? "success" : ""}`}>
+            <p
+              className={`printer-pairing-message ${
+                printerPaired ? "success" : ""
+              }`}
+            >
               {printerPairingMessage}
             </p>
           )}
 
           <p className="muted printer-pairing-help">
-            The browser connects securely to the printer agent automatically.
-            No installation token or terminal commands are required.
+            The browser connects securely to the printer agent
+            automatically. No installation token or terminal commands
+            are required.
           </p>
         </div>
 
@@ -521,6 +715,7 @@ const refreshPrinter = useCallback(async () => {
               onClick={() => setConnectionType("usb")}
             >
               <Usb size={19} />
+
               <span>
                 <strong>USB</strong>
                 <small>Connected through USB / CUPS</small>
@@ -535,6 +730,7 @@ const refreshPrinter = useCallback(async () => {
               onClick={() => setConnectionType("bluetooth")}
             >
               <Bluetooth size={19} />
+
               <span>
                 <strong>Bluetooth</strong>
                 <small>Wireless RFCOMM printer</small>
@@ -546,7 +742,9 @@ const refreshPrinter = useCallback(async () => {
         {/* THERMAL PAPER PROFILE */}
 
         <div className="printer-selection">
-          <label htmlFor="printer-paper-profile">Thermal paper width</label>
+          <label htmlFor="printer-paper-profile">
+            Thermal paper width
+          </label>
 
           <select
             id="printer-paper-profile"
@@ -569,14 +767,18 @@ const refreshPrinter = useCallback(async () => {
 
         {connectionType === "usb" && (
           <div className="printer-selection">
-            <label htmlFor="printer-selection">Installed USB printers</label>
+            <label htmlFor="printer-selection">
+              Installed USB printers
+            </label>
 
             <select
               id="printer-selection"
               value={selectedPrinter}
               onChange={(e) => setSelectedPrinter(e.target.value)}
               disabled={
-                !printerStatus || printerLoading || printers.length === 0
+                !printerStatus ||
+                printerLoading ||
+                printers.length === 0
               }
             >
               <option value="">Select a printer</option>
@@ -589,9 +791,13 @@ const refreshPrinter = useCallback(async () => {
               ))}
             </select>
 
-            {!printerLoading && printerStatus && printers.length === 0 && (
-              <p className="muted">No installed USB printers found.</p>
-            )}
+            {!printerLoading &&
+              printerStatus &&
+              printers.length === 0 && (
+                <p className="muted">
+                  No installed USB printers found.
+                </p>
+              )}
           </div>
         )}
 
@@ -602,6 +808,7 @@ const refreshPrinter = useCallback(async () => {
             <div className="bluetooth-discovery-heading">
               <div>
                 <strong>Bluetooth devices</strong>
+
                 <p className="muted">
                   Discover paired Bluetooth printers on this computer.
                 </p>
@@ -622,12 +829,16 @@ const refreshPrinter = useCallback(async () => {
               </button>
             </div>
 
-            <label htmlFor="bluetooth-printer">Select Bluetooth printer</label>
+            <label htmlFor="bluetooth-printer">
+              Select Bluetooth printer
+            </label>
 
             <select
               id="bluetooth-printer"
               value={selectedBluetoothAddress}
-              onChange={(e) => handleBluetoothSelection(e.target.value)}
+              onChange={(e) =>
+                handleBluetoothSelection(e.target.value)
+              }
             >
               <option value="">Select a Bluetooth device</option>
 
@@ -640,6 +851,7 @@ const refreshPrinter = useCallback(async () => {
 
             <label>
               Printer name
+
               <input
                 value={bluetoothName}
                 onChange={(e) => setBluetoothName(e.target.value)}
@@ -649,10 +861,13 @@ const refreshPrinter = useCallback(async () => {
 
             <label>
               Bluetooth MAC address
+
               <input
                 value={selectedBluetoothAddress}
                 onChange={(e) =>
-                  setSelectedBluetoothAddress(e.target.value.toUpperCase())
+                  setSelectedBluetoothAddress(
+                    e.target.value.toUpperCase()
+                  )
                 }
                 placeholder="02:00:46:61:5F:5C"
               />
@@ -661,20 +876,26 @@ const refreshPrinter = useCallback(async () => {
             <div className="bluetooth-fields">
               <label>
                 RFCOMM channel
+
                 <input
                   type="number"
                   min="1"
                   max="30"
                   value={bluetoothChannel}
-                  onChange={(e) => setBluetoothChannel(e.target.value)}
+                  onChange={(e) =>
+                    setBluetoothChannel(e.target.value)
+                  }
                 />
               </label>
 
               <label>
                 Device path
+
                 <input
                   value={bluetoothDevicePath}
-                  onChange={(e) => setBluetoothDevicePath(e.target.value)}
+                  onChange={(e) =>
+                    setBluetoothDevicePath(e.target.value)
+                  }
                   placeholder="/dev/rfcomm0"
                 />
               </label>
@@ -682,8 +903,9 @@ const refreshPrinter = useCallback(async () => {
 
             {bluetoothDevices.length === 0 && (
               <p className="muted printer-help">
-                No Bluetooth devices discovered yet. Pair your printer using
-                your computer's Bluetooth settings, then select Discover.
+                No Bluetooth devices discovered yet. Pair your printer
+                using your computer's Bluetooth settings, then select
+                Discover.
               </p>
             )}
           </div>
@@ -733,7 +955,9 @@ const refreshPrinter = useCallback(async () => {
         {connectionType === "bluetooth" &&
           printerStatus?.connectionType === "bluetooth" && (
             <div className="printer-connection-info">
-              <span>Device: {printerStatus.bluetoothDevicePath}</span>
+              <span>
+                Device: {printerStatus.bluetoothDevicePath}
+              </span>
 
               <span
                 className={
@@ -762,7 +986,8 @@ const refreshPrinter = useCallback(async () => {
               printerSaving ||
               printerLoading ||
               (connectionType === "usb" && !selectedPrinter) ||
-              (connectionType === "bluetooth" && !selectedBluetoothAddress)
+              (connectionType === "bluetooth" &&
+                !selectedBluetoothAddress)
             }
           >
             {printerSaving ? (
@@ -806,13 +1031,11 @@ const refreshPrinter = useCallback(async () => {
 
         {!printerStatus && !printerLoading && (
           <p className="muted printer-help">
-            Make sure the Printer Agent is running on this computer. Its local
-            address is http://127.0.0.1:3333.
+            Make sure the Printer Agent is running on this computer.
+            Its local address is http://127.0.0.1:3333.
           </p>
         )}
       </div>
-
-
     </div>
   );
 }
