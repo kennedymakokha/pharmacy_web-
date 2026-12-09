@@ -11,7 +11,12 @@ import {
   Printer,
 } from "lucide-react";
 
+import FormModal from "../../components/FormModal";
 import { useGetMedicinesQuery } from "../../app/services/medicineApi";
+import {
+  useGetSuppliersQuery,
+  useCreateSupplierMutation,
+} from "../../app/services/supplierApi";
 import { useGetMyPharmacyQuery } from "../../app/services/pharmacyApi";
 import { printReceipt } from "../../app/services/printerService";
 import {
@@ -53,6 +58,15 @@ function PurchasesPage() {
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [printingPurchaseId, setPrintingPurchaseId] = useState("");
+  const [showSupplierModal, setShowSupplierModal] = useState(false);
+  const [newSupplierForm, setNewSupplierForm] = useState({
+    name: "",
+    phone: "",
+    email: "",
+    contactPerson: "",
+    address: "",
+  });
+  const [newSupplierError, setNewSupplierError] = useState("");
 
   const auth = useSelector((state) => state.auth);
   const isOffline = Boolean(auth?.offline);
@@ -60,6 +74,17 @@ function PurchasesPage() {
     skip: isOffline,
   });
   const pharmacy = isOffline ? auth?.pharmacy : pharmacyResponse?.data;
+
+  const {
+    data: suppliersResponse,
+    isLoading: suppliersLoading,
+  } = useGetSuppliersQuery(
+    { page: 1, limit: 100, search: "" },
+    { skip: isOffline }
+  );
+  const suppliers = suppliersResponse?.data || [];
+  const [createSupplier, { isLoading: creatingSupplier }] =
+    useCreateSupplierMutation();
 
   const receiptPharmacy = useMemo(() => ({
     name: pharmacy?.name || "PHARMACY",
@@ -133,6 +158,64 @@ function PurchasesPage() {
       unitCost: "",
     });
     setFormError("");
+  };
+
+  const openSupplierModal = () => {
+    setNewSupplierForm({
+      name: "",
+      phone: "",
+      email: "",
+      contactPerson: "",
+      address: "",
+    });
+    setNewSupplierError("");
+    setShowSupplierModal(true);
+  };
+
+  const updateNewSupplierField = (key, value) => {
+    setNewSupplierForm((current) => ({ ...current, [key]: value }));
+    setNewSupplierError("");
+  };
+
+  const handleCreateSupplier = async (event) => {
+    event.preventDefault();
+    setNewSupplierError("");
+
+    const payload = {
+      name: newSupplierForm.name.trim(),
+      phone: newSupplierForm.phone.trim(),
+      email: newSupplierForm.email.trim(),
+      contactPerson: newSupplierForm.contactPerson.trim(),
+      address: newSupplierForm.address.trim(),
+    };
+
+    if (!payload.name || !payload.phone) {
+      setNewSupplierError("Supplier name and phone number are required.");
+      return;
+    }
+
+    try {
+      const response = await createSupplier(payload).unwrap();
+      const supplier =
+        response?.data?.supplier ||
+        response?.data ||
+        response?.supplier ||
+        response;
+
+      if (!supplier?.name) {
+        throw new Error(
+          "Supplier was saved, but its name could not be loaded. Please select it from the supplier list."
+        );
+      }
+
+      updateForm("supplier", supplier.name);
+      setShowSupplierModal(false);
+      setSuccessMessage(`${supplier.name} added and selected for this order.`);
+    } catch (error) {
+      setNewSupplierError(
+        error?.data?.message || error?.message || "Unable to add supplier."
+      );
+    }
   };
 
   const handleCreatePurchase = async (event) => {
@@ -328,16 +411,34 @@ function PurchasesPage() {
           </div>
 
           <div className="purchase-form-grid">
-            <label className="purchase-field">
-              <span>Supplier name *</span>
-              <input
-                type="text"
-                value={form.supplier}
-                onChange={(e) => updateForm("supplier", e.target.value)}
-                placeholder="Enter supplier name"
-                required
-              />
-            </label>
+            <div className="purchase-field">
+              <span>Supplier *</span>
+              <div className="purchase-supplier-select">
+                <select
+                  value={form.supplier}
+                  onChange={(e) => updateForm("supplier", e.target.value)}
+                  required
+                  disabled={suppliersLoading}
+                >
+                  <option value="">
+                    {suppliersLoading ? "Loading suppliers..." : "Select supplier"}
+                  </option>
+                  {suppliers.map((supplier) => (
+                    <option key={supplier._id} value={supplier.name}>
+                      {supplier.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn secondary purchase-add-supplier"
+                  onClick={openSupplierModal}
+                >
+                  <Plus size={16} />
+                  Add new
+                </button>
+              </div>
+            </div>
 
             <label className="purchase-field">
               <span>Medicine *</span>
@@ -562,6 +663,69 @@ function PurchasesPage() {
 
       {isFetching && !isLoading && (
         <p className="muted purchase-refreshing">Refreshing purchase orders...</p>
+      )}
+
+      {showSupplierModal && (
+        <FormModal
+          title="Add new supplier"
+          description="Create a supplier and select it for this purchase order."
+          onClose={() => setShowSupplierModal(false)}
+          onSubmit={handleCreateSupplier}
+          error={newSupplierError}
+          isSubmitting={creatingSupplier}
+          submitLabel="Save supplier"
+          className="purchase-supplier-modal-form"
+        >
+          <div className="purchase-supplier-modal-grid">
+            <label className="purchase-supplier-modal-field">
+              <span>Supplier name *</span>
+              <input
+                type="text"
+                value={newSupplierForm.name}
+                onChange={(e) => updateNewSupplierField("name", e.target.value)}
+                placeholder="Enter supplier name"
+                required
+              />
+            </label>
+            <label className="purchase-supplier-modal-field">
+              <span>Phone number *</span>
+              <input
+                type="tel"
+                value={newSupplierForm.phone}
+                onChange={(e) => updateNewSupplierField("phone", e.target.value)}
+                placeholder="Enter phone number"
+                required
+              />
+            </label>
+            <label className="purchase-supplier-modal-field">
+              <span>Email</span>
+              <input
+                type="email"
+                value={newSupplierForm.email}
+                onChange={(e) => updateNewSupplierField("email", e.target.value)}
+                placeholder="supplier@example.com"
+              />
+            </label>
+            <label className="purchase-supplier-modal-field">
+              <span>Contact person</span>
+              <input
+                type="text"
+                value={newSupplierForm.contactPerson}
+                onChange={(e) => updateNewSupplierField("contactPerson", e.target.value)}
+                placeholder="Contact person"
+              />
+            </label>
+            <label className="purchase-supplier-modal-field purchase-supplier-address">
+              <span>Address</span>
+              <input
+                type="text"
+                value={newSupplierForm.address}
+                onChange={(e) => updateNewSupplierField("address", e.target.value)}
+                placeholder="Supplier address"
+              />
+            </label>
+          </div>
+        </FormModal>
       )}
     </div>
   );

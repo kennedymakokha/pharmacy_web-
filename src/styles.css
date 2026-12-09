@@ -4534,3 +4534,78 @@ tbody tr:hover {
   border-radius: 0;
   background: transparent;
 }
+
+
+/* Purchase order supplier selection and quick-add modal */
+.purchase-supplier-select {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+.purchase-supplier-select select {
+  flex: 1;
+}
+
+.purchase-add-supplier {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.purchase-supplier-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.purchase-supplier-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.purchase-supplier-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.purchase-supplier-modal-field > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.purchase-supplier-modal-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #d1d5db);
+  border-radius: 8px;
+  background: var(--input, #fff);
+  color: inherit;
+  outline: none;
+}
+
+.purchase-supplier-modal-field input:focus {
+  border-color: var(--primary, #3c58a8);
+}
+
+.purchase-supplier-address {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 520px) {
+  .purchase-supplier-select {
+    flex-direction: column;
+  }
+
+  .purchase-supplier-modal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .purchase-supplier-address {
+    grid-column: auto;
+  }
+}
