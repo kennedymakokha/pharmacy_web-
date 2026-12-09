@@ -484,84 +484,97 @@ function ConfigurationsPage({ notify }) {
         </p>
       </section>
 
-      {/* PRINTER CONFIGURATION */}
+      {/* PHARMACY MANAGEMENT SYSTEM DESKTOP INSTALLERS */}
 
       <section className="panel installer-panel">
-  <div className="installer-heading">
-    <div>
-      <h3>Pharmacy Management System Desktop Installers</h3>
-      <p>Download the desktop application for your operating system.</p>
-    </div>
-  </div>
+        <div className="installer-heading">
+          <div>
+            <h3>Pharmacy Management System Desktop Installers</h3>
+            <p>
+              Download the Pharmacy Management System desktop application
+              for your operating system.
+            </p>
+          </div>
+        </div>
 
-  <div className="installer-grid">
-    <div className="installer-card">
-      <div className="installer-icon windows">
-        <span className="windows-logo">
-          <i /><i /><i /><i />
-        </span>
-      </div>
-      <div className="installer-card-content">
-        <strong>Windows 10 / 11</strong>
-        <p>64-bit Windows installer.</p>
-        <a
-          className="btn btn-primary installer-download"
-          href="https://github.com/kennedymakokha/phamacy-printer-agent-/releases/download/pharmacy-desktop-v1.0.0/Pharmacy.Management.System.Setup.1.0.0.exe"
-          target="_blank"
-          rel="noreferrer"
-        >
-          <Download size={15} />
-          Download EXE
-        </a>
-      </div>
-    </div>
+        <div className="installer-grid">
+          {/* WINDOWS */}
+          <article className="installer-card">
+            <div className="installer-icon windows">
+              <span className="windows-logo">
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            </div>
 
-    <div className="installer-card">
-      <div className="installer-icon linux">
-        <span className="linux-logo">🐧</span>
-      </div>
-      <div className="installer-card-content">
-        <strong>Linux DEB</strong>
-        <p>For Ubuntu, Debian and compatible distributions.</p>
-        <a
-          className="btn btn-primary installer-download"
-          href="https://github.com/kennedymakokha/phamacy-printer-agent-/releases/download/pharmacy-desktop-v1.0.0/pharmacy-management-system_1.0.0_amd64.deb"
-          target="_blank"
-          rel="noreferrer"
-        >
-          <Download size={15} />
-          Download DEB
-        </a>
-      </div>
-    </div>
+            <div className="installer-card-content">
+              <strong>Windows 10 / 11</strong>
+              <p>64-bit Windows desktop installer.</p>
+              <p className="muted">Version 1.0.0</p>
 
-    <div className="installer-card">
-      <div className="installer-icon linux">
-        <span className="linux-logo">🐧</span>
-      </div>
-      <div className="installer-card-content">
-        <strong>Linux AppImage</strong>
-        <p>Portable application for 64-bit Linux systems.</p>
-        <a
-          className="btn btn-primary installer-download"
-          href="https://github.com/kennedymakokha/phamacy-printer-agent-/releases/download/pharmacy-desktop-v1.0.0/Pharmacy%20Management%20System-1.0.0.AppImage"
-          target="_blank"
-          rel="noreferrer"
-        >
-          <Download size={15} />
-          Download AppImage
-        </a>
-      </div>
-    </div>
-  </div>
+              <a
+                className="btn btn-primary installer-download"
+                href="https://github.com/kennedymakokha/phamacy-printer-agent-/releases/download/untagged-58e853a30810675ddd19/Pharmacy.Management.System.Setup.1.0.0.exe"
+                download
+              >
+                <Download size={15} />
+                Download EXE
+              </a>
+            </div>
+          </article>
 
-  <p className="installer-note">
-    Install the desktop application first, then configure your pharmacy account
-    and printer settings.
-  </p>
-</section>
+          {/* LINUX DEB */}
+          <article className="installer-card">
+            <div className="installer-icon linux">
+              <span className="linux-logo">🐧</span>
+            </div>
 
-<div className="panel printer-settings-panel">
+            <div className="installer-card-content">
+              <strong>Linux DEB</strong>
+              <p>For Ubuntu, Debian and compatible distributions.</p>
+              <p className="muted">Version 1.0.0</p>
+
+              <a
+                className="btn btn-primary installer-download"
+                href="https://github.com/kennedymakokha/phamacy-printer-agent-/releases/download/untagged-58e853a30810675ddd19/pharmacy-management-system_1.0.0_amd64.deb"
+                download
+              >
+                <Download size={15} />
+                Download DEB
+              </a>
+            </div>
+          </article>
+
+          {/* APPIMAGE NOT INCLUDED IN THE CURRENT GITHUB RELEASE */}
+          <article className="installer-card">
+            <div className="installer-icon linux">
+              <span className="linux-logo">🐧</span>
+            </div>
+
+            <div className="installer-card-content">
+              <strong>Linux AppImage</strong>
+              <p>Portable application for 64-bit Linux systems.</p>
+              <p className="muted">Not available in release 1.0.0</p>
+              <button className="btn btn-primary installer-download" disabled>
+                AppImage unavailable
+              </button>
+            </div>
+          </article>
+        </div>
+
+        <p className="installer-note">
+          Windows and Linux DEB installers download directly from the Pharmacy
+          Management System Desktop v1.0.0 GitHub release. The release is
+          currently marked as a draft; publish it on GitHub before making these
+          downloads available to users. An AppImage is not included in this release.
+        </p>
+      </section>
+
+      {/* RECEIPT PRINTER CONFIGURATION */}
+
+      <div className="panel printer-settings-panel">
         <div className="printer-settings-heading">
           <div>
             <h3>
