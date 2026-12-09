@@ -16,7 +16,7 @@ import {
   Printer,
 } from "lucide-react";
 
-import { useGetCustomersQuery } from "../../app/services/customerApi";
+import { useGetCustomersQuery, useCreateCustomerMutation } from "../../app/services/customerApi";
 import { useGetMedicinesQuery } from "../../app/services/medicineApi";
 import { useGetMyPharmacyQuery } from "../../app/services/pharmacyApi";
 
@@ -32,6 +32,7 @@ import {
 } from "../../app/services/saleApi";
 
 import { canPerformAction } from "../../app/permissions";
+import FormModal from "../../components/FormModal";
 
 import "./salespage.css";
 
@@ -168,6 +169,15 @@ export default function SalesPage() {
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [showCustomerOptions, setShowCustomerOptions] = useState(false);
 
+  const [showNewCustomerModal, setShowNewCustomerModal] = useState(false);
+  const [newCustomerForm, setNewCustomerForm] = useState({
+    name: "",
+    phone: "",
+    email: "",
+    address: "",
+  });
+  const [newCustomerError, setNewCustomerError] = useState("");
+
   const [showMpesaModal, setShowMpesaModal] = useState(false);
   const [mpesaPhone, setMpesaPhone] = useState("");
   const [useAnotherMpesaNumber, setUseAnotherMpesaNumber] =
@@ -177,6 +187,9 @@ export default function SalesPage() {
   const [printerMessage, setPrinterMessage] = useState("");
   const [printingSaleId, setPrintingSaleId] = useState(null);
   const [savingSale, setSavingSale] = useState(false);
+
+  const [createCustomer, { isLoading: creatingCustomer }] =
+    useCreateCustomerMutation();
 
   const customerSelectRef = useRef(null);
   const submittingRef = useRef(false);
@@ -763,6 +776,76 @@ export default function SalesPage() {
     setShowCustomerOptions(false);
   };
 
+  const openNewCustomerModal = () => {
+    setNewCustomerForm({
+      name: "",
+      phone: "",
+      email: "",
+      address: "",
+    });
+    setNewCustomerError("");
+    setShowCustomerOptions(false);
+    setShowNewCustomerModal(true);
+  };
+
+  const closeNewCustomerModal = () => {
+    if (creatingCustomer) return;
+    setShowNewCustomerModal(false);
+    setNewCustomerError("");
+  };
+
+  const updateNewCustomerField = (field, value) => {
+    setNewCustomerForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
+    setNewCustomerError("");
+  };
+
+  const handleCreateCustomer = async (event) => {
+    event.preventDefault();
+    setNewCustomerError("");
+
+    const payload = {
+      name: newCustomerForm.name.trim(),
+      phone: newCustomerForm.phone.trim(),
+      email: newCustomerForm.email.trim(),
+      address: newCustomerForm.address.trim(),
+    };
+
+    if (!payload.name || !payload.phone) {
+      setNewCustomerError("Customer name and phone number are required.");
+      return;
+    }
+
+    try {
+      const response = await createCustomer(payload).unwrap();
+      const customer =
+        response?.data?.customer ||
+        response?.data ||
+        response?.customer ||
+        response;
+
+      if (!customer?._id) {
+        throw new Error(
+          "Customer was saved, but their details could not be loaded. Please search and select the customer."
+        );
+      }
+
+      selectCustomer(customer);
+      setShowNewCustomerModal(false);
+      setNewCustomerForm({
+        name: "",
+        phone: "",
+        email: "",
+        address: "",
+      });
+      setSuccessMessage(`${customer.name} added and selected for this sale.`);
+    } catch (error) {
+      setNewCustomerError(getErrorMessage(error));
+    }
+  };
+
   // --------------------------------------------------
   // SALE SUBMISSION
   // --------------------------------------------------
@@ -1290,6 +1373,17 @@ export default function SalesPage() {
                       }
                       autoComplete="off"
                     />
+                    {!isOffline && (
+                      <button
+                        type="button"
+                        className="sales-add-customer-btn"
+                        onClick={openNewCustomerModal}
+                        title="Add new customer"
+                        aria-label="Add new customer"
+                      >
+                        <Plus size={17} />
+                      </button>
+                    )}
                   </div>
 
                   {showCustomerOptions &&
@@ -1548,6 +1642,69 @@ export default function SalesPage() {
       </div>
 
       {/* M-PESA modal */}
+      {showNewCustomerModal && (
+        <FormModal
+          title="Add new customer"
+          description="Enter the customer's contact information. The new customer will be selected for this sale."
+          onClose={closeNewCustomerModal}
+          onSubmit={handleCreateCustomer}
+          error={newCustomerError}
+          isSubmitting={creatingCustomer}
+          submitLabel="Add customer"
+          className="customer-form customer-form--modal"
+        >
+          <div className="customer-form-grid">
+            <label className="customer-field">
+              <span>Full name *</span>
+              <input
+                value={newCustomerForm.name}
+                onChange={(e) =>
+                  updateNewCustomerField("name", e.target.value)
+                }
+                placeholder="Customer name"
+                required
+              />
+            </label>
+
+            <label className="customer-field">
+              <span>Phone number *</span>
+              <input
+                type="tel"
+                value={newCustomerForm.phone}
+                onChange={(e) =>
+                  updateNewCustomerField("phone", e.target.value)
+                }
+                placeholder="e.g. 07XXXXXXXX"
+                required
+              />
+            </label>
+
+            <label className="customer-field">
+              <span>Email address</span>
+              <input
+                type="email"
+                value={newCustomerForm.email}
+                onChange={(e) =>
+                  updateNewCustomerField("email", e.target.value)
+                }
+                placeholder="customer@example.com"
+              />
+            </label>
+
+            <label className="customer-field">
+              <span>Address</span>
+              <input
+                value={newCustomerForm.address}
+                onChange={(e) =>
+                  updateNewCustomerField("address", e.target.value)
+                }
+                placeholder="Customer address"
+              />
+            </label>
+          </div>
+        </FormModal>
+      )}
+
       {showMpesaModal && (
         <div
           className="modal-overlay"

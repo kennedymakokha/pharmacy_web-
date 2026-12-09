@@ -500,3 +500,34 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Add customer shortcut beside the Sales customer search */
+.sales-add-customer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--primary, #16833a);
+  border-radius: 7px;
+  background: var(--primary, #16833a);
+  color: #fff;
+  cursor: pointer;
+}
+
+.sales-add-customer-btn:hover {
+  filter: brightness(0.95);
+}
+
+.sales-add-customer-btn:focus-visible {
+  outline: 2px solid var(--primary, #16833a);
+  outline-offset: 2px;
+}
+
+.sales-add-customer-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
