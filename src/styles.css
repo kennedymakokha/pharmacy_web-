@@ -4494,3 +4494,43 @@ tbody tr:hover {
   }
 }
 
+
+
+/* Reusable form modal */
+.form-modal-description {
+  margin: 0 0 18px;
+  color: var(--muted, #777);
+  font-size: 13px;
+}
+
+.form-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.form-modal-error {
+  padding: 10px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.form-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.customer-form--modal {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}

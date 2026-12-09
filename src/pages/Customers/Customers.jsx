@@ -1,6 +1,8 @@
 
 import React, { useState } from "react";
 import { useSelector } from "react-redux";
+import FormModal from "../../components/FormModal";
+
 import {
   Plus,
   Search,
@@ -188,27 +190,16 @@ function CustomersPage() {
       )}
 
       {showForm && (
-        <form className="customer-form" onSubmit={handleSubmit}>
-          <div className="customer-form-heading">
-            <div>
-              <h3>
-                {editingCustomer ? "Edit customer" : "Add new customer"}
-              </h3>
-              <p className="muted">
-                Enter the customer's contact information.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={closeForm}
-              aria-label="Close form"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
+        <FormModal
+          title={editingCustomer ? "Edit customer" : "Add new customer"}
+          description="Enter the customer's contact information."
+          onClose={closeForm}
+          onSubmit={handleSubmit}
+          error={formError}
+          isSubmitting={saving}
+          submitLabel={editingCustomer ? "Save changes" : "Add customer"}
+          className="customer-form customer-form--modal"
+        >
           <div className="customer-form-grid">
             <label className="customer-field">
               <span>Full name *</span>
@@ -250,35 +241,7 @@ function CustomersPage() {
               />
             </label>
           </div>
-
-          {formError && (
-            <div className="customer-message error">
-              {formError}
-            </div>
-          )}
-
-          <div className="customer-form-actions">
-            <button
-              type="button"
-              className="btn secondary"
-              onClick={closeForm}
-            >
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              className="btn primary"
-              disabled={saving}
-            >
-              {saving
-                ? "Saving..."
-                : editingCustomer
-                  ? "Save changes"
-                  : "Add customer"}
-            </button>
-          </div>
-        </form>
+        </FormModal>
       )}
 
       <div className="customer-toolbar">

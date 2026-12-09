@@ -26,14 +26,8 @@ import {
 
 const ROLES = [
   { value: "admin", label: "Administrator" },
-  { value: "doctor", label: "Doctor" },
-  { value: "nurse", label: "Nurse" },
-  { value: "receptionist", label: "Receptionist" },
   { value: "pharmacist", label: "Pharmacist" },
   { value: "sales_representative", label: "Sales Representative" },
-  { value: "patient", label: "Patient" },
-  { value: "lab_tech", label: "Lab Technician" },
-  { value: "finance", label: "Finance" },
 ];
 
 const STATUSES = [
@@ -48,7 +42,7 @@ const initialForm = {
   phone_number: "",
   email: "",
   password: "",
-  role: "nurse",
+  role: "pharmacist",
   specialty: "",
   qualification: "",
   experience: 0,
@@ -144,7 +138,9 @@ function UsersPage() {
       phone_number: user.phone_number || "",
       email: user.email || "",
       password: "",
-      role: user.role || "nurse",
+      role: ROLES.some((role) => role.value === user.role)
+        ? user.role
+        : "pharmacist",
       specialty: user.specialty || "",
       qualification: user.qualification || "",
       experience: user.experience || 0,
@@ -179,6 +175,11 @@ function UsersPage() {
     setFormError("");
 
     const username = form.username.trim().toLowerCase();
+
+    if (!ROLES.some((role) => role.value === form.role)) {
+      setFormError("Please select a supported staff role.");
+      return;
+    }
 
     if (!form.name.trim()) {
       setFormError("Staff member name is required.");
