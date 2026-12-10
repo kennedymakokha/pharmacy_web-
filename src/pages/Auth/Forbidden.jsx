@@ -54,8 +54,8 @@ const Forbidden = () => {
           </div>
 
           <div>
-            <h2>PharmaCare</h2>
-            <span>Pharmacy Management System</span>
+            <h2>AfyaDesk</h2>
+            <span>Pharmacy Management</span>
           </div>
         </header>
 
@@ -82,7 +82,7 @@ const Forbidden = () => {
 
           <p className="forbidden-description">
             Sorry, you don't have permission to access this section
-            of the pharmacy management system.
+            of your AfyaDesk workspace.
           </p>
 
           {/* Account information */}
@@ -135,9 +135,9 @@ const Forbidden = () => {
         <footer className="forbidden-footer">
           <span>
             <LockKeyhole size={13} />
-            Protected Pharmacy Management System
+            Protected by AfyaDesk
           </span>
-          <span>© {new Date().getFullYear()} PharmaCare</span>
+          <span>© {new Date().getFullYear()} AfyaDesk</span>
         </footer>
       </div>
     </main>

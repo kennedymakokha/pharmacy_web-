@@ -13,7 +13,7 @@ export default function Topbar({
   onMenuClick,
   onNotificationsClick,
 }) {
-  const pharmacyName = pharmacy?.name || "Pharmacy Management";
+  const pharmacyName = pharmacy?.name || "AfyaDesk";
 
   return (
     <header className="topbar">
@@ -43,7 +43,7 @@ export default function Topbar({
           <b>{pharmacyName}</b>
           <small>
             {pharmacy?.branding?.tagline ||
-              "Pharmacy Management System"}
+              "Your pharmacy. Smarter, simpler."}
           </small>
         </div>
       </div>

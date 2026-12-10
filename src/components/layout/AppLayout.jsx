@@ -45,8 +45,8 @@ export default function AppLayout({
     root.style.setProperty("--pharmacy-secondary", secondaryColor);
 
     document.title = pharmacy.name
-      ? `${pharmacy.name} | Pharmacy Management`
-      : "Pharmacy Management System";
+      ? `${pharmacy.name} | AfyaDesk`
+      : "AfyaDesk";
 
     // Update browser favicon when configured.
     if (pharmacy.branding?.favicon) {

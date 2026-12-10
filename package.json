@@ -1,7 +1,7 @@
 {
   "name": "pharmacy-management-system",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -35,7 +35,7 @@
   "main": "electron/main.cjs",
   "build": {
     "appId": "co.mtandao.pharmacy",
-    "productName": "Pharmacy Management System",
+    "productName": "AfyaDesk",
     "directories": {
       "output": "release"
     },
@@ -71,15 +71,15 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Pharmacy Management System",
-      "uninstallDisplayName": "Pharmacy Management System"
+      "shortcutName": "AfyaDesk",
+      "uninstallDisplayName": "AfyaDesk"
     },
     "npmRebuild": false,
     "asarUnpack": [
       "**/*.node"
     ]
   },
-  "description": "Pharmacy Management System by Mtandao Ltd",
+  "description": "AfyaDesk Pharmacy Management by Mtandao Ltd",
   "author": {
     "name": "Mtandao Ltd",
     "email": "katchibo2@gmail.com"

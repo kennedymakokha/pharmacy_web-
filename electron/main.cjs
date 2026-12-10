@@ -642,6 +642,7 @@ function registerDatabaseHandlers() {
 
 function createWindow() {
   const mainWindow = new BrowserWindow({
+    title: "AfyaDesk",
     width: 1440,
     height: 900,
     minWidth: 1100,

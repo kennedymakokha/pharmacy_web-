@@ -107,7 +107,7 @@ export default function Sidebar({
               </b>
               <small>
                 {pharmacy?.branding?.tagline ||
-                  "Pharmacy Management System"}
+                  "Your pharmacy. Smarter, simpler."}
               </small>
             </div>
           )}

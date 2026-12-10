@@ -155,11 +155,11 @@ export default function Login() {
             <div className="login-logo">
               <Pill size={27} />
             </div>
-            <span>PharmaCare</span>
+            <span>AfyaDesk</span>
           </div>
 
           <div className="login-brand-message">
-            <span className="login-eyebrow">PHARMACY MANAGEMENT SYSTEM</span>
+            <span className="login-eyebrow">YOUR PHARMACY. SMARTER, SIMPLER.</span>
 
             <h1>
               Smarter pharmacy
@@ -196,7 +196,7 @@ export default function Login() {
           </div>
 
           <div className="login-brand-footer">
-            © {new Date().getFullYear()} PharmaCare. All rights reserved.
+            © {new Date().getFullYear()} AfyaDesk. All rights reserved.
           </div>
         </div>
       </div>
@@ -208,7 +208,7 @@ export default function Login() {
             <div className="login-logo">
               <Pill size={25} />
             </div>
-            <span>PharmaCare</span>
+            <span>AfyaDesk</span>
           </div>
 
           <div className="login-form-heading">
@@ -326,10 +326,10 @@ export default function Login() {
 
           <div className="login-security-note">
             <ShieldCheck size={16} />
-            <span>Secure access to your pharmacy management system</span>
+            <span>Secure access to your AfyaDesk workspace</span>
           </div>
 
-          <div className="login-copyright">Powered by PharmaCare</div>
+          <div className="login-copyright">Powered by AfyaDesk</div>
         </div>
       </div>
     </div>

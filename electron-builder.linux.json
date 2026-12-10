@@ -1,6 +1,6 @@
 {
   "appId": "co.mtandao.pharmacy",
-  "productName": "Pharmacy Management System",
+  "productName": "AfyaDesk",
   "directories": {
     "output": "release"
   },
@@ -16,7 +16,8 @@
     ],
     "category": "Office",
     "maintainer": "Mtandao Ltd <katchibo2@gmail.com>",
-    "desktopName": "Pharmacy Management System",
-    "syncDesktopName": true
+    "desktopName": "AfyaDesk",
+    "syncDesktopName": true,
+    "icon": "build/icons/512x512.png"
   }
 }

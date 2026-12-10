@@ -484,15 +484,15 @@ function ConfigurationsPage({ notify }) {
         </p>
       </section>
 
-      {/* PHARMACY MANAGEMENT SYSTEM DESKTOP INSTALLERS */}
+      {/* AFYADESK DESKTOP INSTALLERS */}
 
       <section className="panel installer-panel">
         <div className="installer-heading">
           <div>
-            <h3>Pharmacy Management System Desktop Installers</h3>
+            <h3>AfyaDesk Desktop Installers</h3>
             <p>
-              Download the Pharmacy Management System desktop application
-              for your operating system.
+              Download AfyaDesk 1.0.1 for your computer. The desktop
+              application supports offline pharmacy operations.
             </p>
           </div>
         </div>
@@ -512,12 +512,11 @@ function ConfigurationsPage({ notify }) {
             <div className="installer-card-content">
               <strong>Windows 10 / 11</strong>
               <p>64-bit Windows desktop installer.</p>
-              <p className="muted">Version 1.0.0</p>
+              <p className="muted">Version 1.0.1</p>
 
               <a
                 className="btn btn-primary installer-download"
-                href="https://github.com/kennedymakokha/phamacy-printer-agent-/releases/download/untagged-58e853a30810675ddd19/Pharmacy.Management.System.Setup.1.0.0.exe"
-                download
+                href="https://github.com/kennedymakokha/pharmacy_web-/releases/download/v1.0.1/AfyaDesk%20Setup%201.0.1.exe"
               >
                 <Download size={15} />
                 Download EXE
@@ -534,12 +533,11 @@ function ConfigurationsPage({ notify }) {
             <div className="installer-card-content">
               <strong>Linux DEB</strong>
               <p>For Ubuntu, Debian and compatible distributions.</p>
-              <p className="muted">Version 1.0.0</p>
+              <p className="muted">Version 1.0.1 · 64-bit</p>
 
               <a
                 className="btn btn-primary installer-download"
-                href="https://github.com/kennedymakokha/phamacy-printer-agent-/releases/download/untagged-58e853a30810675ddd19/pharmacy-management-system_1.0.0_amd64.deb"
-                download
+                href="https://github.com/kennedymakokha/pharmacy_web-/releases/download/v1.0.1/pharmacy-management-system_1.0.1_amd64.deb"
               >
                 <Download size={15} />
                 Download DEB
@@ -547,7 +545,7 @@ function ConfigurationsPage({ notify }) {
             </div>
           </article>
 
-          {/* APPIMAGE NOT INCLUDED IN THE CURRENT GITHUB RELEASE */}
+          {/* LINUX APPIMAGE */}
           <article className="installer-card">
             <div className="installer-icon linux">
               <span className="linux-logo">🐧</span>
@@ -556,19 +554,22 @@ function ConfigurationsPage({ notify }) {
             <div className="installer-card-content">
               <strong>Linux AppImage</strong>
               <p>Portable application for 64-bit Linux systems.</p>
-              <p className="muted">Not available in release 1.0.0</p>
-              <button className="btn btn-primary installer-download" disabled>
-                AppImage unavailable
-              </button>
+              <p className="muted">Version 1.0.1</p>
+
+              <a
+                className="btn btn-primary installer-download"
+                href="https://github.com/kennedymakokha/pharmacy_web-/releases/download/v1.0.1/AfyaDesk-1.0.1.AppImage"
+              >
+                <Download size={15} />
+                Download AppImage
+              </a>
             </div>
           </article>
         </div>
 
         <p className="installer-note">
-          Windows and Linux DEB installers download directly from the Pharmacy
-          Management System Desktop v1.0.0 GitHub release. The release is
-          currently marked as a draft; publish it on GitHub before making these
-          downloads available to users. An AppImage is not included in this release.
+          AfyaDesk Desktop version 1.0.1 is available for Windows 64-bit
+          and Linux 64-bit. Choose the installer for your operating system.
         </p>
       </section>
 
