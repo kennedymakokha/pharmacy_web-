@@ -516,7 +516,7 @@ function ConfigurationsPage({ notify }) {
 
               <a
                 className="btn btn-primary installer-download"
-                href="https://github.com/kennedymakokha/pharmacy_web-/releases/download/v1.0.1/AfyaDesk%20Setup%201.0.1.exe"
+                href="https://github.com/kennedymakokha/pharmacy_web-/releases/download/v1.0.1/AfyaDesk.Setup.1.0.1.exe"
               >
                 <Download size={15} />
                 Download EXE

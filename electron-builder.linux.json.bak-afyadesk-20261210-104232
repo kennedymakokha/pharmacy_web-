@@ -1,0 +1,22 @@
+{
+  "appId": "co.mtandao.pharmacy",
+  "productName": "Pharmacy Management System",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "linux": {
+    "target": [
+      "AppImage",
+      "deb"
+    ],
+    "category": "Office",
+    "maintainer": "Mtandao Ltd <katchibo2@gmail.com>",
+    "desktopName": "Pharmacy Management System",
+    "syncDesktopName": true
+  }
+}
